@@ -11,6 +11,9 @@ interface ForYouContract {
     fun onAtTopChanged(isAtTop: Boolean)
 
     fun onRefresh()
+
+    /** Asks for the posts again after an error. */
+    fun onRetry()
 }
 
 /** @property ranking changes when the posts are put in order again, and the list has to go back to the top. */

@@ -15,5 +15,5 @@ private val DEBUG_SAYLO = TrustedSayLoApp(
 )
 
 fun trustedSayLoApps(isDebugBuild: Boolean): TrustedSayLoApps {
-    return TrustedSayLoApps(if (isDebugBuild) listOf(DEBUG_SAYLO, PUBLIC_SAYLO) else listOf(PUBLIC_SAYLO))
+    return TrustedSayLoApps(listOf(if (isDebugBuild) DEBUG_SAYLO else PUBLIC_SAYLO))
 }

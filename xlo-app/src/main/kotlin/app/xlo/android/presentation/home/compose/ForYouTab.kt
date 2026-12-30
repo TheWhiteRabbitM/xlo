@@ -23,10 +23,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.xlo.android.presentation.common.compose.PostCallbacks
 import app.xlo.android.presentation.common.compose.PostList
+import app.xlo.android.presentation.common.compose.RetryableError
 import app.xlo.android.presentation.home.ForYouContract
 import app.xlo.android.presentation.home.ForYouUiState
 import io.paritytech.polkadotapp.common.presentation.loading.LoadingState
-import io.paritytech.polkadotapp.design.components.error.DefaultErrorState
 import io.paritytech.polkadotapp.design.components.progress.LoadingScreenState
 import io.paritytech.polkadotapp.design.components.text.NovaText
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
@@ -40,7 +40,7 @@ fun ForYouTab(contract: ForYouContract, callbacks: PostCallbacks) {
 
     when (val shown = state) {
         is LoadingState.Loading -> LoadingScreenState()
-        is LoadingState.Error -> DefaultErrorState(stringResource(RCommon.string.xlo_posts_error))
+        is LoadingState.Error -> RetryableError(stringResource(RCommon.string.xlo_posts_error), contract::onRetry)
         is LoadingState.Loaded -> ForYouPosts(shown.data, callbacks, contract::onAtTopChanged, contract::onRefresh)
     }
 }

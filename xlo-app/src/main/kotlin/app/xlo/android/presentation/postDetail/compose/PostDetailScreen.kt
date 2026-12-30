@@ -33,6 +33,7 @@ import app.xlo.android.presentation.common.compose.PostMenuButton
 import app.xlo.android.presentation.common.compose.ReplyingTo
 import app.xlo.android.presentation.common.compose.XloIcons
 import app.xlo.android.presentation.common.compose.XloTopBar
+import app.xlo.android.presentation.common.compose.silent
 import app.xlo.android.presentation.postDetail.PostDetailContract
 import app.xlo.android.presentation.postDetail.PostDetailUiState
 import io.paritytech.polkadotapp.common.presentation.loading.LoadingState
@@ -89,7 +90,7 @@ private fun FocusedPost(post: PostUiModel, callbacks: PostCallbacks) {
             modifier = Modifier.fillMaxWidth().clickable { callbacks.onAuthorClick(post.author.account) },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PolkadotAvatar(model = post.author.avatar, modifier = Modifier.size(40.dp))
+            PolkadotAvatar(model = post.author.avatar, modifier = Modifier.size(40.dp).silent())
             HorizontalSpacer { small }
             Column(modifier = Modifier.weight(1f)) {
                 NovaText(text = post.author.name, style = PolkadotTheme.typography.body.large.copy(fontWeight = FontWeight.Bold), maxLines = 1)
@@ -124,7 +125,7 @@ private fun ReplyBar(me: AuthorUiModel, onClick: () -> Unit) {
             .padding(horizontal = PolkadotTheme.spacings.mediumIncreased, vertical = PolkadotTheme.spacings.medium),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PolkadotAvatar(model = me.avatar, modifier = Modifier.size(32.dp))
+        PolkadotAvatar(model = me.avatar, modifier = Modifier.size(32.dp).silent())
         HorizontalSpacer { small }
         NovaText(
             text = stringResource(RCommon.string.xlo_reply_placeholder),

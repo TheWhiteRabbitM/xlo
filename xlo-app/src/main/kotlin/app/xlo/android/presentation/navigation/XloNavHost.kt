@@ -1,9 +1,6 @@
 package app.xlo.android.presentation.navigation
 
-import android.content.Context
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +12,7 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -31,6 +29,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.xlo.android.domain.TextLink
+import app.xlo.android.domain.WritePostTarget
 import app.xlo.android.presentation.alerts.AlertsViewModel
 import app.xlo.android.presentation.bookmarks.BookmarksViewModel
 import app.xlo.android.presentation.bookmarks.compose.BookmarksScreen
@@ -38,7 +37,9 @@ import app.xlo.android.presentation.common.PostUiModel
 import app.xlo.android.presentation.common.compose.AskSayLoEffect
 import app.xlo.android.presentation.common.compose.MediaViewer
 import app.xlo.android.presentation.common.compose.PostCallbacks
+import app.xlo.android.presentation.common.compose.SaveFailuresEffect
 import app.xlo.android.presentation.common.compose.XloIcons
+import app.xlo.android.presentation.common.compose.showToast
 import app.xlo.android.presentation.content.ContentViewModel
 import app.xlo.android.presentation.content.compose.ContentScreen
 import app.xlo.android.presentation.content.compose.PostMenuSheet
@@ -50,6 +51,10 @@ import app.xlo.android.presentation.home.HomeViewModel
 import app.xlo.android.presentation.home.compose.HomeDrawer
 import app.xlo.android.presentation.home.compose.HomeScreen
 import app.xlo.android.presentation.language.LanguageScreen
+import app.xlo.android.presentation.linkedPcs.LinkedPcsViewModel
+import app.xlo.android.presentation.linkedPcs.PcRequestsViewModel
+import app.xlo.android.presentation.linkedPcs.compose.LinkedPcsScreen
+import app.xlo.android.presentation.linkedPcs.compose.PcRequestsEffect
 import app.xlo.android.presentation.links.PeopleLinksViewModel
 import app.xlo.android.presentation.messages.compose.MessagesScreen
 import app.xlo.android.presentation.notifications.NotificationsViewModel
@@ -67,9 +72,9 @@ import app.xlo.android.presentation.search.SearchViewModel
 import app.xlo.android.presentation.search.compose.SearchScreen
 import app.xlo.android.presentation.sendPost.SendPostViewModel
 import app.xlo.android.presentation.sendPost.toChooserIntent
-import app.xlo.android.presentation.writePost.WritePostTarget
 import app.xlo.android.presentation.writePost.WritePostViewModel
 import app.xlo.android.presentation.writePost.compose.WritePostScreen
+import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.domain.model.hexToDataByteArray
 import io.paritytech.polkadotapp.common.utils.browseUrl
 import io.paritytech.polkadotapp.design.components.dialog.NovaAlertDialog
@@ -80,6 +85,7 @@ import io.paritytech.polkadotapp.feature_posts_api.domain.model.PostMedia
 import io.paritytech.polkadotapp.feature_posts_api.domain.model.PostRef
 import io.paritytech.polkadotapp.feature_posts_api.domain.model.PublicPostId
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import io.paritytech.polkadotapp.common.R as RCommon
 
@@ -89,12 +95,13 @@ private const val SAYLO_ROUTE = "saylo"
 private const val EDIT_PROFILE_ROUTE = "editProfile"
 private const val LANGUAGE_ROUTE = "language"
 private const val CONTENT_ROUTE = "content"
+private const val PCS_ROUTE = "pcs"
 private const val REPLY_PREFIX = "reply:"
 private const val QUOTE_PREFIX = "quote:"
 private const val POST_PREFIX = "post:"
 private const val PROFILE_PREFIX = "profile:"
 
-private val ROUTES_WITHOUT_WRITING = setOf(SAYLO_ROUTE, LANGUAGE_ROUTE, CONTENT_ROUTE)
+private val ROUTES_WITHOUT_WRITING = setOf(SAYLO_ROUTE, LANGUAGE_ROUTE, CONTENT_ROUTE, PCS_ROUTE)
 
 private class OpenedMedia(val media: ImmutableList<PostMedia>, val index: Int)
 
@@ -104,11 +111,18 @@ fun XloNavHost(isNotificationsAsked: Boolean, onNotificationsOpened: () -> Unit)
     val state by sayLo.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_START) { sayLo.onAppStarted() }
 
-    if (state.username == null) SayLoScreen(sayLo, onBack = null) else SignedInNavHost(sayLo, isNotificationsAsked, onNotificationsOpened)
+    val account = state.account?.accountId
+
+    if (account == null) {
+        SayLoScreen(sayLo, onBack = null)
+    } else {
+        // Another account starts from its own first screen.
+        key(account) { SignedInNavHost(sayLo, account, isNotificationsAsked, onNotificationsOpened) }
+    }
 }
 
 @Composable
-private fun SignedInNavHost(sayLo: SayLoContract, isNotificationsAsked: Boolean, onNotificationsOpened: () -> Unit) {
+private fun SignedInNavHost(sayLo: SayLoContract, account: AccountId, isNotificationsAsked: Boolean, onNotificationsOpened: () -> Unit) {
     var stack by rememberSaveable { mutableStateOf(arrayListOf(XloTab.Home.name)) }
     var openedMedia by remember { mutableStateOf<OpenedMedia?>(null) }
     val savedScreens = rememberSaveableStateHolder()
@@ -141,8 +155,12 @@ private fun SignedInNavHost(sayLo: SayLoContract, isNotificationsAsked: Boolean,
                 when (link) {
                     is TextLink.Web -> context.browseUrl(link.url)
                     is TextLink.Person -> {
-                        val account = people.accountOf(link)
-                        if (account == null) context.showToast(RCommon.string.xlo_person_not_found) else open(PROFILE_PREFIX + account)
+                        val person = people.accountOf(link)
+                        when {
+                            person != null -> open(PROFILE_PREFIX + person)
+                            people.areNamesLoaded() -> context.showToast(RCommon.string.xlo_person_not_found)
+                            else -> context.showToast(RCommon.string.xlo_names_loading)
+                        }
                     }
                     is TextLink.Tag -> {
                         tagToSearch = link.tag
@@ -177,17 +195,18 @@ private fun SignedInNavHost(sayLo: SayLoContract, isNotificationsAsked: Boolean,
         contract = home,
         drawer = drawer,
         gesturesEnabled = tab == XloTab.Home,
-        onOpenProfile = { open(PROFILE_PREFIX + home.me.value.account) },
+        onOpenProfile = { open(PROFILE_PREFIX + account) },
         onOpenBookmarks = { open(BOOKMARKS_ROUTE) },
         onOpenContent = { open(CONTENT_ROUTE) },
         onOpenLanguage = { open(LANGUAGE_ROUTE) },
+        onOpenPcs = { open(PCS_ROUTE) },
         onOpenSayLo = { open(SAYLO_ROUTE) },
     ) {
         savedScreens.SaveableStateProvider(route) {
             if (route == WRITE_ROUTE || route.startsWith(REPLY_PREFIX) || route.startsWith(QUOTE_PREFIX)) {
-                WritePostScreen(contract = writePostViewModel(route), onClose = back)
+                WritePostScreen(contract = writePostViewModel(route, account), onClose = back)
             } else if (route == EDIT_PROFILE_ROUTE) {
-                EditProfileScreen(hiltViewModel<EditProfileViewModel>(key = "$route:${home.me.value.account}"), onClose = back)
+                EditProfileScreen(hiltViewModel<EditProfileViewModel>(key = "$route:$account"), onClose = back)
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
                     Box(modifier = Modifier.weight(1f)) {
@@ -208,6 +227,8 @@ private fun SignedInNavHost(sayLo: SayLoContract, isNotificationsAsked: Boolean,
                                 route == SAYLO_ROUTE -> SayLoScreen(sayLo, onBack = back)
 
                                 route == LANGUAGE_ROUTE -> LanguageScreen(onBack = back)
+
+                                route == PCS_ROUTE -> LinkedPcsScreen(hiltViewModel<LinkedPcsViewModel>(), onBack = back)
 
                                 route == CONTENT_ROUTE -> ContentScreen(content, alerts, onBack = back)
 
@@ -235,9 +256,14 @@ private fun SignedInNavHost(sayLo: SayLoContract, isNotificationsAsked: Boolean,
         }
     }
 
+    SaveFailuresEffect(bookmarks.saveFailures)
+    SaveFailuresEffect(content.saveFailures)
+    MessagesEffect(content.messages)
+    MessagesEffect(sayLo.openFailures)
     ReactionEffects(reactions)
     SendPostEffect(sendPost)
     DeletePostEffect(deletePost)
+    PcRequestsEffect(hiltViewModel<PcRequestsViewModel>())
     sharing?.let { post ->
         ShareSheet(
             post = post,
@@ -254,12 +280,10 @@ private fun SignedInNavHost(sayLo: SayLoContract, isNotificationsAsked: Boolean,
             onDelete = { deleting = it },
             onHide = {
                 content.onPostHidden(it.ref)
-                context.showToast(RCommon.string.xlo_post_hidden)
                 leave()
             },
             onBlock = {
-                content.onBlockToggled(it.author.account)
-                context.showToast(RCommon.string.xlo_person_blocked)
+                content.onAuthorBlocked(it.author.account)
                 leave()
             },
             onDismiss = { menuOf = null },
@@ -285,6 +309,12 @@ private fun SignedInNavHost(sayLo: SayLoContract, isNotificationsAsked: Boolean,
 }
 
 @Composable
+private fun MessagesEffect(messages: Flow<Int>) {
+    val context = LocalContext.current
+    messages.collectAsEffect { _, message -> context.showToast(message) }
+}
+
+@Composable
 private fun ReactionEffects(reactions: ReactionsViewModel) {
     val context = LocalContext.current
     AskSayLoEffect(reactions.publishing)
@@ -293,9 +323,8 @@ private fun ReactionEffects(reactions: ReactionsViewModel) {
 
 @Composable
 private fun DeletePostEffect(deletePost: DeletePostViewModel) {
-    val context = LocalContext.current
     AskSayLoEffect(deletePost.publishing)
-    deletePost.messages.collectAsEffect { _, message -> context.showToast(message) }
+    MessagesEffect(deletePost.messages)
 }
 
 @Composable
@@ -325,9 +354,10 @@ private fun WriteButton(modifier: Modifier, onClick: () -> Unit) {
 }
 
 @Composable
-private fun writePostViewModel(route: String): WritePostViewModel {
-    return hiltViewModel<WritePostViewModel, WritePostViewModel.Factory>(key = route) { factory ->
+private fun writePostViewModel(route: String, account: AccountId): WritePostViewModel {
+    return hiltViewModel<WritePostViewModel, WritePostViewModel.Factory>(key = "$route:$account") { factory ->
         factory.create(
+            account,
             WritePostTarget(
                 replyTo = route.takeIf { it.startsWith(REPLY_PREFIX) }?.removePrefix(REPLY_PREFIX)?.toPostRef(),
                 quote = route.takeIf { it.startsWith(QUOTE_PREFIX) }?.removePrefix(QUOTE_PREFIX)?.toPostRef(),
@@ -349,8 +379,6 @@ private fun profileViewModel(route: String): ProfileViewModel {
         factory.create(route.removePrefix(PROFILE_PREFIX).hexToDataByteArray())
     }
 }
-
-private fun Context.showToast(@StringRes text: Int) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
 private fun PostRef.toRoute() = "$author:${id.value}"
 

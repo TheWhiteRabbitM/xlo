@@ -3,6 +3,8 @@ package app.xlo.android.presentation.editProfile
 import app.xlo.android.presentation.common.PublishStatus
 import app.xlo.android.presentation.common.SayLoPublishing
 import io.paritytech.polkadotapp.design.components.avatar.AvatarUiModel
+import io.paritytech.polkadotapp.feature_posts_api.domain.model.MAX_PROFILE_BIO_CHARS
+import io.paritytech.polkadotapp.feature_posts_api.domain.model.MAX_PROFILE_NAME_CHARS
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -40,5 +42,8 @@ data class EditProfileUiState(
     val isUploadingCover: Boolean,
     val status: PublishStatus,
 ) {
+    val excessNameChars: Int get() = (name.length - MAX_PROFILE_NAME_CHARS).coerceAtLeast(0)
+    val excessBioChars: Int get() = (bio.length - MAX_PROFILE_BIO_CHARS).coerceAtLeast(0)
+    val canSave: Boolean get() = status != PublishStatus.Publishing && excessNameChars == 0 && excessBioChars == 0
     val canRemoveAvatar: Boolean get() = avatar is AvatarUiModel.Image
 }

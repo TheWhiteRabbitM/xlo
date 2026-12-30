@@ -1,6 +1,6 @@
 # Privacy
 
-*For XLo 0.1.0-beta.1. Last changed on 30 December 2026.*
+*For XLo 0.1.0-beta.2. Last changed on 31 December 2026.*
 
 XLo is for writing in public. It has no servers of ours, no ads and no statistics about you. This page says what becomes public, what doesn't, and what the computers of the network can notice.
 
@@ -17,13 +17,17 @@ Your account is the same one you use in SayLo. Whoever knows your SayLo username
 
 ## What stays on your phone
 
-Who you follow, your bookmarks, the posts you hid, the people you blocked and your settings. XLo has no backup: if you delete the app, they go with it. They are protected by the phone's own encryption.
+Who you follow, your bookmarks, the posts you hid, the people you blocked, the posts you are still writing and your settings. If you use more than one account on the same phone, each has its own; your settings are shared. Signing out does not delete them: they are there when you sign in again. XLo has no backup: if you delete the app, they go with it. They are protected by the phone's own encryption.
 
 XLo never receives your keys or your recovery phrase. SayLo keeps them, signs your posts and sends them.
 
 ## Deleting
 
 If you delete a post, XLo publishes your feed again without it. It disappears for everybody who uses XLo, except from the bookmarks of people who saved it. We can't delete the copies that others made. Its photos can stay on the network for about two weeks, and neither you nor we can remove them earlier.
+
+XLo keeps a copy of your own posts on your phone. When it publishes and the network no longer has them, it asks you whether to put them back, because you may have deleted some from another phone.
+
+The network has room for a limited number of your posts. When a new one pushes older ones out, XLo tells you before you publish.
 
 Before it sends photos, XLo makes them smaller and removes hidden data, such as the place where you took them.
 
@@ -33,7 +37,7 @@ XLo connects to public computers of the Polkadot network, run by independent ope
 
 - XLo asks for the posts of everybody, not only of the people you follow, and it searches usernames on your phone. This way the operators don't learn whose posts and profiles you open. There are two exceptions. Until XLo has the list of usernames, usually only the first time you open it, it asks only for your posts and those of the people you follow. And if a person has no username, or the list can't be loaded, opening their page asks for that person alone.
 - Before you publish, like or share, XLo asks for your own posts, so as not to lose any. The computer that answers can tell that your internet address goes with your account.
-- When your phone downloads a photo, the computer that has it can see which one. Photos from people you don't follow are downloaded only when you tap them.
+- When your phone downloads a photo, the computer that has it can see which one. Photos from people you don't follow are downloaded only when you tap them. Photos from people you follow download by themselves, so those computers can guess whom you follow. To avoid it, turn on "Download photos only on tap" in the menu, under "What you see": then every photo from other people waits for your tap.
 - The list of usernames comes from one operator, and XLo asks a second one to confirm what changed. Both see your internet address. On the first start, and until the second one answers, you see the names from the first alone.
 - If you turn on alerts, XLo connects every now and then while it is closed.
 
@@ -42,6 +46,17 @@ A link in a post opens in your browser, and the site you visit sees you as any s
 ## SayLo
 
 XLo asks SayLo for your username and your public account, and for the permission to publish. Each time you publish, it also hands your profile photo to SayLo, which uses it only if you choose so in its settings. You can disconnect XLo from SayLo at any time.
+
+## XLo for PC
+
+You can link XLo on a computer from the menu, under "Linked PCs". Nothing about it exists until you do.
+
+- The computer and the phone talk directly over your local network, encrypted. There is no server in between. Others on the same network can notice that the two are talking, not what they say.
+- The phone listens only while XLo is open, and only if you linked a computer or are showing a code.
+- To link, you type on the computer a code shown on the phone. It works once and for five minutes.
+- Your keys and your recovery phrase never reach the computer. The computer asks, and the phone publishes through SayLo.
+- A linked computer receives your username, your account, the name of your phone model and the list of people you follow. While XLo is open on the phone, it can like, share and follow in your name. For each post, each deletion and each change to your profile, the phone asks you first.
+- You can remove a computer at any time from the same screen.
 
 ## Google parts
 

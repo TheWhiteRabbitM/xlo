@@ -3,6 +3,7 @@ package app.xlo.android.presentation.common.compose
 import android.icu.text.CompactDecimalFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -20,6 +22,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,7 +79,7 @@ fun PostItem(post: PostUiModel, callbacks: PostCallbacks, isFollowedByNext: Bool
         ) {
             PolkadotAvatar(
                 model = post.author.avatar,
-                modifier = Modifier.size(AvatarSize),
+                modifier = Modifier.size(AvatarSize).described(stringResource(RCommon.string.xlo_avatar, post.author.name)),
                 onClick = { callbacks.onAuthorClick(post.author.account) },
             )
             HorizontalSpacer { small }
@@ -155,15 +160,16 @@ private fun PostReasonUiModel.text(): String = when (this) {
 @Composable
 fun PostMenuButton(post: PostUiModel, callbacks: PostCallbacks) {
     val label = stringResource(RCommon.string.xlo_post_menu)
-    NovaIcon(
+    Box(
         modifier = Modifier
-            .clickable(onClickLabel = label, onClick = { callbacks.onMenu(post) })
-            .padding(horizontal = PolkadotTheme.spacings.small)
-            .size(20.dp),
-        imageVector = XloIcons.More,
-        contentDescription = label,
-        tint = PolkadotTheme.colors.fg.secondary,
-    )
+            .reservingOnly(width = 36.dp, height = 20.dp)
+            .size(48.dp)
+            .clip(PolkadotTheme.shapes.full)
+            .clickable(role = Role.Button, onClick = { callbacks.onMenu(post) }),
+        contentAlignment = Alignment.Center,
+    ) {
+        NovaIcon(modifier = Modifier.size(20.dp), imageVector = XloIcons.More, contentDescription = label, tint = PolkadotTheme.colors.fg.secondary)
+    }
 }
 
 @Composable
@@ -201,34 +207,40 @@ fun PostActions(post: PostUiModel, callbacks: PostCallbacks) {
     val idle = PolkadotTheme.colors.fg.secondary
 
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        PostAction(XloIcons.Reply, stringResource(RCommon.string.xlo_reply), idle, post.replyCount) { callbacks.onReply(post) }
+        PostAction(XloIcons.Reply, stringResource(RCommon.string.xlo_reply), idle, post.replyCount, isOn = null) { callbacks.onReply(post) }
         PostAction(
             icon = XloIcons.Repost,
             label = stringResource(RCommon.string.xlo_share),
             tint = if (post.isShared) PolkadotTheme.colors.bg.accent else idle,
             count = post.shareCount,
+            isOn = post.isShared,
         ) { callbacks.onShare(post) }
         PostAction(
             icon = if (post.isLiked) XloIcons.HeartFilled else XloIcons.Heart,
             label = stringResource(RCommon.string.xlo_like),
             tint = if (post.isLiked) PolkadotTheme.colors.fg.error else idle,
             count = post.likeCount,
+            isOn = post.isLiked,
         ) { callbacks.onLike(post) }
         PostAction(
             icon = if (post.isBookmarked) XloIcons.BookmarkFilled else XloIcons.Bookmark,
             label = stringResource(RCommon.string.xlo_bookmark),
             tint = if (post.isBookmarked) PolkadotTheme.colors.bg.accent else idle,
             count = 0,
+            isOn = post.isBookmarked,
         ) { callbacks.onBookmark(post) }
-        PostAction(XloIcons.Share, stringResource(RCommon.string.xlo_send_to_app), idle, count = 0) { callbacks.onSend(post) }
+        PostAction(XloIcons.Share, stringResource(RCommon.string.xlo_send_to_app), idle, count = 0, isOn = null) { callbacks.onSend(post) }
     }
 }
 
 @Composable
-private fun PostAction(icon: ImageVector, label: String, tint: Color, count: Int, onClick: () -> Unit) {
+private fun PostAction(icon: ImageVector, label: String, tint: Color, count: Int, isOn: Boolean?, onClick: () -> Unit) {
+    val state = isOn?.let { stringResource(if (it) RCommon.string.xlo_state_on else RCommon.string.xlo_state_off) }
+
     Row(
         modifier = Modifier
-            .clickable(onClickLabel = label, onClick = onClick)
+            .semantics { if (state != null) stateDescription = state }
+            .clickable(onClickLabel = label, role = Role.Button, onClick = onClick)
             .padding(vertical = PolkadotTheme.spacings.medium),
         verticalAlignment = Alignment.CenterVertically,
     ) {

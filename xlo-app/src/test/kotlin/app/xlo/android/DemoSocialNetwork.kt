@@ -9,12 +9,17 @@ import app.xlo.android.domain.authorProfile
 import app.xlo.android.domain.saylo.SayLoAccountRepository
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.domain.model.CurrentTimeContext
+import io.paritytech.polkadotapp.common.domain.model.DataByteArray
 import io.paritytech.polkadotapp.common.domain.model.toDataByteArray
 import io.paritytech.polkadotapp.common.utils.blake2b256
 import io.paritytech.polkadotapp.feature_posts_api.domain.BookmarkRepository
 import io.paritytech.polkadotapp.feature_posts_api.domain.FeedPublishException
 import io.paritytech.polkadotapp.feature_posts_api.domain.FeedPublishFailure
+import io.paritytech.polkadotapp.feature_posts_api.domain.FeedQuestion
+import io.paritytech.polkadotapp.feature_posts_api.domain.FeedQuestionException
+import io.paritytech.polkadotapp.feature_posts_api.domain.FeedQuestions
 import io.paritytech.polkadotapp.feature_posts_api.domain.FollowRepository
+import io.paritytech.polkadotapp.feature_posts_api.domain.OwnMediaRepository
 import io.paritytech.polkadotapp.feature_posts_api.domain.PostPublisher
 import io.paritytech.polkadotapp.feature_posts_api.domain.ProfileRepository
 import io.paritytech.polkadotapp.feature_posts_api.domain.ReactionRepository
@@ -25,6 +30,7 @@ import io.paritytech.polkadotapp.feature_posts_api.domain.model.PostMediaType
 import io.paritytech.polkadotapp.feature_posts_api.domain.model.PostReaction
 import io.paritytech.polkadotapp.feature_posts_api.domain.model.PostReactionKind
 import io.paritytech.polkadotapp.feature_posts_api.domain.model.PostRef
+import io.paritytech.polkadotapp.feature_posts_api.domain.model.ProfileChanges
 import io.paritytech.polkadotapp.feature_posts_api.domain.model.PublicFeeds
 import io.paritytech.polkadotapp.feature_posts_api.domain.model.PublicPost
 import io.paritytech.polkadotapp.feature_posts_api.domain.model.PublicPostId
@@ -62,7 +68,15 @@ private val ENGLISH = mapOf(
 class DemoSocialNetwork @Inject constructor(
     private val currentTimeContext: CurrentTimeContext,
     private val sayLoAccounts: SayLoAccountRepository,
-) : PostPublisher, ProfileRepository, TimelineRepository, ReactionRepository, FollowRepository, BookmarkRepository, AuthorDirectory {
+) : PostPublisher, ProfileRepository, TimelineRepository, ReactionRepository, FollowRepository, BookmarkRepository, AuthorDirectory, FeedQuestions, OwnMediaRepository {
+    /** What the next publication asks the user first. */
+    var nextQuestion: FeedQuestion? = null
+    val answers = mutableListOf<Boolean>()
+    var leavingPosts = 0
+    var cannotSave = false
+    val areNamesHere = MutableStateFlow(true)
+    var nameRetries = 0
+
     var nextFailure: FeedPublishFailure? = null
     var failuresLeft = 1
 
@@ -121,22 +135,32 @@ class DemoSocialNetwork @Inject constructor(
     override fun accountOf(username: String): AccountId? {
         val signedIn = sayLoAccounts.account.value?.takeIf { it.username.equals(username, ignoreCase = true) }
 
-        return signedIn?.accountId ?: names.entries.firstOrNull { it.value.equals(username, ignoreCase = true) }?.key
+        return signedIn?.accountId ?: names.entries.firstOrNull { areNamesHere.value && it.value.equals(username, ignoreCase = true) }?.key
     }
 
     override fun profileChanges(): Flow<Unit> = combine(sayLoAccounts.account, profiles) { _, _ -> }
 
-    override fun search(term: String): Flow<Result<List<AccountId>>> = MutableStateFlow(
-        Result.success(names.filter { term.isNotBlank() && it.value.contains(term.trim(), ignoreCase = true) }.keys.toList())
-    )
+    override fun search(term: String): Flow<Result<List<AccountId>>> = areNamesHere.map { areHere ->
+        if (areHere) {
+            Result.success(names.filter { term.isNotBlank() && it.value.contains(term.trim(), ignoreCase = true) }.keys.toList())
+        } else {
+            Result.failure(IllegalStateException("No names yet"))
+        }
+    }
 
-    override fun everybody(): Flow<Set<AccountId>> = MutableStateFlow(names.keys)
+    override fun everybody(): Flow<Set<AccountId>> = areNamesHere.map { if (it) names.keys else emptySet() }
+
+    override fun areNamesLoaded(): Boolean = areNamesHere.value
+
+    override fun retryNames() {
+        nameRetries++
+    }
 
     override fun followed(): Flow<Set<AccountId>> = follows
 
-    override suspend fun follow(account: AccountId): Result<Unit> = Result.success(follows.update { it + account })
+    override suspend fun follow(account: AccountId): Result<Unit> = unlessFull { follows.update { it + account } }
 
-    override suspend fun unfollow(account: AccountId): Result<Unit> = Result.success(follows.update { it - account })
+    override suspend fun unfollow(account: AccountId): Result<Unit> = unlessFull { follows.update { it - account } }
 
     override fun bookmarks(): Flow<List<PublicPost>> = bookmarked
 
@@ -173,11 +197,25 @@ class DemoSocialNetwork @Inject constructor(
 
     override suspend fun delete(post: PostRef): Result<Unit> = unlessFailing { posts.update { all -> all.filterNot { it.ref == post } } }
 
-    override suspend fun save(profile: PublicProfile): Result<Unit> = unlessFailing {
-        profiles.update { it + (requireNotNull(me.value) to profile) }
+    override suspend fun postsLeavingWith(thread: List<PostDraft>): Int = if (thread.isEmpty()) 0 else leavingPosts
+
+    override fun answer(question: FeedQuestion, isYes: Boolean): Result<Unit> {
+        answers += isYes
+        nextQuestion = null
+        return Result.success(Unit)
     }
 
+    override fun mediaOf(account: AccountId): Set<DataByteArray> = emptySet()
+
+    override suspend fun save(changes: ProfileChanges): Result<Unit> = unlessFailing {
+        val account = requireNotNull(me.value)
+        profiles.update { it + (account to changes.appliedTo(it[account] ?: PublicProfile.EMPTY)) }
+    }
+
+    private fun unlessFull(action: () -> Unit): Result<Unit> = if (cannotSave) Result.failure(IllegalStateException("The phone is full")) else Result.success(action())
+
     private fun <T> unlessFailing(action: () -> T): Result<T> {
+        nextQuestion?.let { return Result.failure(FeedQuestionException(it)) }
         val failure = nextFailure ?: return Result.success(action())
         failuresLeft--
         if (failuresLeft <= 0) nextFailure = null

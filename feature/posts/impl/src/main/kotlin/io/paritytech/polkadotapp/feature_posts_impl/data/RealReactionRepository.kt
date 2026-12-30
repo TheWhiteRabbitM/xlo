@@ -9,13 +9,15 @@ import io.paritytech.polkadotapp.feature_posts_api.domain.model.PostReactionKind
 import io.paritytech.polkadotapp.feature_posts_api.domain.model.PostRef
 import io.paritytech.polkadotapp.feature_posts_impl.data.codec.Feed
 import io.paritytech.polkadotapp.feature_posts_impl.data.codec.FeedReaction
-import io.paritytech.polkadotapp.feature_posts_impl.data.storage.OwnFeedStorage
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
@@ -37,19 +39,20 @@ private class Wanted(val isOn: Boolean, val atSeconds: Long, val result: Complet
 @Singleton
 class RealReactionRepository @Inject constructor(
     private val feedOwner: FeedOwner,
-    private val ownFeedStorage: OwnFeedStorage,
+    private val latestOwnFeed: LatestOwnFeed,
     private val ownFeedEditor: OwnFeedEditor,
     private val currentTimeContext: CurrentTimeContext,
 ) : ReactionRepository {
-    private val published = MutableStateFlow(emptyMap<AccountId, Feed>())
+
     private val wanted = MutableStateFlow(emptyMap<ReactionKey, Wanted>())
     private val publishLock = Mutex()
 
-    override fun own(): Flow<List<PostReaction>> = combine(feedOwner.account, published, wanted) { me, published, wanted ->
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun own(): Flow<List<PostReaction>> = feedOwner.account.flatMapLatest { me ->
         if (me == null) {
-            emptyList()
+            flowOf(emptyList())
         } else {
-            (published[me] ?: ownFeedStorage.feedOf(me)).with(wanted).reactionsOf(me)
+            combine(latestOwnFeed.feedOf(me), wanted) { feed, wanted -> feed.with(wanted).reactionsOf(me) }
         }
     }
 
@@ -68,7 +71,7 @@ class RealReactionRepository @Inject constructor(
     }
 
     fun onFeedRead(author: AccountId, feed: Feed) {
-        if (author == feedOwner.account.value) published.update { it + (author to feed) }
+        if (author == feedOwner.account.value) latestOwnFeed.update(author, feed)
     }
 
     private suspend fun publish(batch: Map<ReactionKey, Wanted>) {
@@ -78,7 +81,7 @@ class RealReactionRepository @Inject constructor(
             changed = own.complete.with(batch)
             if (changed == own.onNetwork) null else FeedEdit(changed, newestKept = 0)
         }
-            .map { author -> published.update { it + (author to changed) } }
+            .map { author -> latestOwnFeed.update(author, changed) }
 
         wanted.update { now -> now.filterNot { (key, value) -> batch[key] === value } }
         batch.values.forEach { it.result.complete(result) }

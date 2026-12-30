@@ -11,6 +11,9 @@ interface KnownPostsRepository {
      */
     fun feeds(): Flow<Result<PublicFeeds>>
 
+    /** Like [feeds], but it says nothing until the usernames are loaded and their posts have been asked for. */
+    fun feedsOfEverybody(): Flow<Result<PublicFeeds>>
+
     /**
      * What [author] publishes, with what the user hid too. It comes from everybody's posts, so that the node does not
      * learn whose page is open. Only somebody without a username is asked for alone.

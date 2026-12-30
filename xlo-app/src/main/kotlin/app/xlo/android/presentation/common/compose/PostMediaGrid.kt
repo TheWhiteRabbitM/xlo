@@ -44,7 +44,7 @@ import io.paritytech.polkadotapp.common.R as RCommon
 private val MediaShape = RoundedCornerShape(16.dp)
 private val MediaGap = 2.dp
 
-/** The images of a post, covered until a tap when they come from somebody the user does not follow. */
+/** The images of a post, covered until a tap when they come from somebody the user does not follow, or always if the user wants so. */
 @Composable
 fun PostMediaOrCover(post: PostRef, media: ImmutableList<PostMedia>, isCovered: Boolean, onMediaClick: (ImmutableList<PostMedia>, Int) -> Unit) {
     var isUncovered by rememberSaveable(post.id.value) { mutableStateOf(false) }
@@ -77,7 +77,7 @@ private fun PostMediaGrid(media: ImmutableList<PostMedia>, onClick: (Int) -> Uni
     }
 }
 
-/** Stands for the images of somebody the user does not follow: nothing is downloaded before a tap. */
+/** Stands for images that nothing has downloaded yet: only a tap does. */
 @Composable
 private fun CoveredMedia(onClick: () -> Unit) {
     Box(

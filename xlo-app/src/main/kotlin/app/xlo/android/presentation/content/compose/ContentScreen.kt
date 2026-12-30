@@ -25,6 +25,7 @@ import app.xlo.android.presentation.common.AuthorUiModel
 import app.xlo.android.presentation.common.compose.SwitchRow
 import app.xlo.android.presentation.common.compose.XloOutlinedButton
 import app.xlo.android.presentation.common.compose.XloTopBar
+import app.xlo.android.presentation.common.compose.silent
 import app.xlo.android.presentation.content.ContentContract
 import app.xlo.android.presentation.content.ContentUiState
 import io.paritytech.polkadotapp.common.domain.model.AccountId
@@ -40,7 +41,7 @@ fun ContentScreen(contract: ContentContract, alerts: AlertsContract, onBack: () 
 
     Column(modifier = Modifier.fillMaxSize()) {
         XloTopBar(stringResource(RCommon.string.xlo_content), onBack)
-        state?.let { Content(it, alerts, contract::onForYouToggled, contract::onShowHiddenPosts, contract::onBlockToggled) }
+        state?.let { Content(it, alerts, contract::onForYouToggled, contract::onPhotosOnlyOnTapToggled, contract::onShowHiddenPosts, contract::onBlockToggled) }
     }
 }
 
@@ -49,6 +50,7 @@ private fun Content(
     state: ContentUiState,
     alerts: AlertsContract,
     onForYouToggle: (Boolean) -> Unit,
+    onPhotosOnlyOnTapToggle: (Boolean) -> Unit,
     onShowHiddenPosts: () -> Unit,
     onUnblock: (AccountId) -> Unit,
 ) {
@@ -59,6 +61,14 @@ private fun Content(
                 explanation = stringResource(RCommon.string.xlo_for_you_explained),
                 isOn = state.isForYouOn,
                 onToggle = onForYouToggle,
+            )
+        }
+        item {
+            SwitchRow(
+                title = stringResource(RCommon.string.xlo_photos_on_tap),
+                explanation = stringResource(RCommon.string.xlo_photos_on_tap_explained),
+                isOn = state.arePhotosOnlyOnTap,
+                onToggle = onPhotosOnlyOnTapToggle,
             )
         }
         item { AlertsRow(alerts) }
@@ -98,7 +108,7 @@ private fun Content(
 @Composable
 private fun BlockedRow(author: AuthorUiModel, onUnblock: (AccountId) -> Unit) {
     ContentRow {
-        PolkadotAvatar(model = author.avatar, modifier = Modifier.size(40.dp))
+        PolkadotAvatar(model = author.avatar, modifier = Modifier.size(40.dp).silent())
         HorizontalSpacer { small }
         Column(modifier = Modifier.weight(1f)) {
             NovaText(text = author.name, style = PolkadotTheme.typography.body.large.copy(fontWeight = FontWeight.Bold), maxLines = 1)

@@ -55,7 +55,7 @@ fun QuotedPost(modifier: Modifier, quote: QuotedPostUiModel, onMediaClick: (Immu
 @Composable
 private fun QuotedContent(quote: QuotedPostUiModel, content: QuotedContent, onMediaClick: (ImmutableList<PostMedia>, Int) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        PolkadotAvatar(model = content.author.avatar, modifier = Modifier.size(20.dp))
+        PolkadotAvatar(model = content.author.avatar, modifier = Modifier.size(20.dp).silent())
         HorizontalSpacer { extraSmall }
         NovaText(
             modifier = Modifier.weight(1f, fill = false),

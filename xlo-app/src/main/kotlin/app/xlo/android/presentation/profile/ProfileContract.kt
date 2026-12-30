@@ -1,6 +1,7 @@
 package app.xlo.android.presentation.profile
 
 import app.xlo.android.presentation.common.PostUiModel
+import app.xlo.android.presentation.common.SaveFailures
 import app.xlo.android.presentation.common.compose.PersonUiModel
 import io.paritytech.polkadotapp.common.presentation.loading.LoadingState
 import kotlinx.collections.immutable.ImmutableList
@@ -8,6 +9,8 @@ import kotlinx.coroutines.flow.StateFlow
 
 interface ProfileContract {
     val state: StateFlow<LoadingState<ProfileUiState>>
+
+    val saveFailures: SaveFailures
 
     fun onFollowToggled()
 

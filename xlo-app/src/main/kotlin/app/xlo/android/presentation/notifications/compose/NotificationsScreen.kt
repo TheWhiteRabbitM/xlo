@@ -39,6 +39,7 @@ import app.xlo.android.presentation.common.compose.PostItem
 import app.xlo.android.presentation.common.compose.WriteButtonClearance
 import app.xlo.android.presentation.common.compose.XloIcons
 import app.xlo.android.presentation.common.compose.XloTabs
+import app.xlo.android.presentation.common.compose.described
 import app.xlo.android.presentation.notifications.NotificationUiModel
 import app.xlo.android.presentation.notifications.NotificationsContract
 import app.xlo.android.presentation.notifications.NotificationsUiState
@@ -129,7 +130,7 @@ private fun ReactionItem(notification: NotificationUiModel, icon: ImageVector, t
         Column(modifier = Modifier.weight(1f)) {
             PolkadotAvatar(
                 model = notification.actor.avatar,
-                modifier = Modifier.size(32.dp),
+                modifier = Modifier.size(32.dp).described(stringResource(RCommon.string.xlo_avatar, notification.actor.name)),
                 onClick = { callbacks.onAuthorClick(notification.actor.account) },
             )
             VerticalSpacer { small }

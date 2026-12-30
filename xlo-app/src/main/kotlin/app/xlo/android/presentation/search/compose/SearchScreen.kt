@@ -20,13 +20,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.xlo.android.presentation.common.compose.PersonRow
 import app.xlo.android.presentation.common.compose.PostCallbacks
 import app.xlo.android.presentation.common.compose.PostItem
+import app.xlo.android.presentation.common.compose.SaveFailuresEffect
 import app.xlo.android.presentation.common.compose.WriteButtonClearance
 import app.xlo.android.presentation.common.compose.XloIcons
 import app.xlo.android.presentation.search.SearchContract
 import app.xlo.android.presentation.search.SearchUiState
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.design.components.icon.NovaIcon
-import io.paritytech.polkadotapp.design.components.progress.LoadingScreenState
 import io.paritytech.polkadotapp.design.components.spacer.HorizontalSpacer
 import io.paritytech.polkadotapp.design.components.surface.PolkadotSurface
 import io.paritytech.polkadotapp.design.components.text.NovaText
@@ -39,6 +39,7 @@ fun SearchScreen(contract: SearchContract, callbacks: PostCallbacks) {
     val query by contract.query.collectAsStateWithLifecycle()
     val state by contract.state.collectAsStateWithLifecycle()
 
+    SaveFailuresEffect(contract.saveFailures)
     SearchScreenInternal(query, state, callbacks, contract::onQueryChanged, contract::onFollowToggled)
 }
 
@@ -54,7 +55,7 @@ private fun SearchScreenInternal(
         SearchField(query, onQueryChange)
         when {
             state.term.isEmpty() -> SearchMessage(stringResource(RCommon.string.xlo_search_hint))
-            !state.namesLoaded -> LoadingScreenState()
+
             else -> SearchResults(state, callbacks, onFollowToggle)
         }
     }
@@ -88,7 +89,9 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
 @Composable
 private fun SearchResults(state: SearchUiState, callbacks: PostCallbacks, onFollowToggle: (AccountId) -> Unit) {
     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = WriteButtonClearance) {
-        if (state.people.isEmpty() && state.posts.isEmpty()) {
+        if (!state.isComplete) {
+            item { SearchMessage(stringResource(RCommon.string.xlo_search_incomplete)) }
+        } else if (state.people.isEmpty() && state.posts.isEmpty()) {
             item { SearchMessage(stringResource(RCommon.string.xlo_search_no_results)) }
         }
         if (state.people.isNotEmpty()) {

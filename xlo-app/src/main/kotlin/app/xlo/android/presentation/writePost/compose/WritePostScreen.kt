@@ -42,6 +42,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -52,6 +53,7 @@ import app.xlo.android.presentation.common.AuthorUiModel
 import app.xlo.android.presentation.common.PublishStatus
 import app.xlo.android.presentation.common.QuotedPostUiModel
 import app.xlo.android.presentation.common.compose.AskSayLoEffect
+import app.xlo.android.presentation.common.compose.ExcessChars
 import app.xlo.android.presentation.common.compose.MediaTile
 import app.xlo.android.presentation.common.compose.PublishError
 import app.xlo.android.presentation.common.compose.QuotedPost
@@ -59,6 +61,7 @@ import app.xlo.android.presentation.common.compose.ReplyingTo
 import app.xlo.android.presentation.common.compose.XloButton
 import app.xlo.android.presentation.common.compose.XloIcons
 import app.xlo.android.presentation.common.compose.XloOverlayButton
+import app.xlo.android.presentation.common.compose.silent
 import app.xlo.android.presentation.common.compose.threadLine
 import app.xlo.android.presentation.writePost.ThreadPostUiState
 import app.xlo.android.presentation.writePost.WritePostContract
@@ -89,6 +92,7 @@ private val AvatarSize = 40.dp
 fun WritePostScreen(contract: WritePostContract, onClose: () -> Unit) {
     val state by contract.state.collectAsStateWithLifecycle()
     val me by contract.me.collectAsStateWithLifecycle()
+    val leavingPosts by contract.leavingPosts.collectAsStateWithLifecycle()
     val quote by contract.quote.collectAsStateWithLifecycle()
     val picker = rememberLauncherForActivityResult(PickMultipleVisualMedia(MAX_POST_MEDIA)) { uris ->
         contract.onMediaPicked(uris.map { it.toString() })
@@ -106,6 +110,7 @@ fun WritePostScreen(contract: WritePostContract, onClose: () -> Unit) {
         replyToHandle = contract.replyToHandle,
         quote = quote,
         state = state,
+        leavingPosts = leavingPosts,
         callbacks = remember(contract) {
             WritePostCallbacks(
                 onFocus = contract::onPostFocused,
@@ -138,6 +143,7 @@ private fun WritePostScreenInternal(
     replyToHandle: String?,
     quote: QuotedPostUiModel?,
     state: WritePostUiState,
+    leavingPosts: Int,
     callbacks: WritePostCallbacks,
     onAddPost: () -> Unit,
     onAddPhoto: () -> Unit,
@@ -165,7 +171,7 @@ private fun WritePostScreenInternal(
                 }
             }
         }
-        WritePostStatus(state)
+        WritePostStatus(state, leavingPosts)
         WritePostFooter(state, onAddPost, onAddPhoto, onAddGif)
     }
 }
@@ -185,7 +191,7 @@ private fun ThreadPost(
     LaunchedEffect(focusRequester) { focusRequester.requestFocus() }
 
     Row(modifier = Modifier.fillMaxWidth().then(if (isLast) Modifier else Modifier.threadLine(AvatarSize, PolkadotTheme.colors.stroke.primary))) {
-        PolkadotAvatar(model = me.avatar, modifier = Modifier.size(AvatarSize))
+        PolkadotAvatar(model = me.avatar, modifier = Modifier.size(AvatarSize).silent())
         HorizontalSpacer { medium }
         Column(modifier = Modifier.weight(1f).padding(bottom = PolkadotTheme.spacings.medium)) {
             if (replyToHandle != null) ReplyingTo(replyToHandle)
@@ -273,7 +279,7 @@ private fun WritePostBar(state: WritePostUiState, isReply: Boolean, onPublish: (
 }
 
 @Composable
-private fun WritePostStatus(state: WritePostUiState) {
+private fun WritePostStatus(state: WritePostUiState, leavingPosts: Int) {
     val status = state.status
     val message = when {
         state.isPreparingMedia -> RCommon.string.xlo_media_preparing
@@ -284,15 +290,21 @@ private fun WritePostStatus(state: WritePostUiState) {
 
     val modifier = Modifier.padding(horizontal = PolkadotTheme.spacings.mediumIncreased, vertical = PolkadotTheme.spacings.medium)
 
-    if (status is PublishStatus.Failed) {
-        PublishError(modifier, status)
-    } else {
-        NovaText(
-            modifier = modifier,
-            text = stringResource(message),
-            style = PolkadotTheme.typography.body.medium,
-            color = PolkadotTheme.colors.bg.accent,
-        )
+    val excess = state.posts.sumOf { it.excessChars }
+
+    Column(modifier = modifier) {
+        when {
+            status is PublishStatus.Failed -> PublishError(Modifier, status)
+            excess > 0 -> ExcessChars(excess)
+            else -> NovaText(text = stringResource(message), style = PolkadotTheme.typography.body.medium, color = PolkadotTheme.colors.bg.accent)
+        }
+        if (leavingPosts > 0) {
+            NovaText(
+                modifier = Modifier.padding(top = PolkadotTheme.spacings.small),
+                text = pluralStringResource(RCommon.plurals.xlo_write_leaving, leavingPosts, leavingPosts),
+                style = PolkadotTheme.typography.body.medium,
+            )
+        }
     }
 }
 
@@ -311,8 +323,8 @@ private fun WritePostFooter(state: WritePostUiState, onAddPost: () -> Unit, onAd
         Box(modifier = Modifier.weight(1f))
         CircularProgressIndicator(
             modifier = Modifier.size(22.dp).semantics { contentDescription = remaining },
-            progress = { length / MAX_POST_CHARS.toFloat() },
-            color = PolkadotTheme.colors.bg.accent,
+            progress = { (length / MAX_POST_CHARS.toFloat()).coerceAtMost(1f) },
+            color = if (length > MAX_POST_CHARS) PolkadotTheme.colors.fg.error else PolkadotTheme.colors.bg.accent,
             trackColor = PolkadotTheme.colors.stroke.primary,
             strokeWidth = 2.dp,
         )

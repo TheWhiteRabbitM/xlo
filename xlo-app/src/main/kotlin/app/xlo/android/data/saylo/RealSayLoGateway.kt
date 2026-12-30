@@ -81,9 +81,11 @@ class RealSayLoGateway @Inject constructor(
         else -> FeedPublishFailure.MediaNotStored
     }
 
-    override fun open(sayLoPackage: String) {
-        context.packageManager.getLaunchIntentForPackage(sayLoPackage)?.let(context::startActivity)
+    override fun open(sayLoPackage: String): Boolean = runCatching {
+        context.startActivity(checkNotNull(context.packageManager.getLaunchIntentForPackage(sayLoPackage)) { "It has no screen to open" })
     }
+        .logFailure("SayLo could not be opened")
+        .isSuccess
 
     private fun failureOf(error: String?): FeedPublishFailure = when (error) {
         "not_allowed" -> FeedPublishFailure.NotAllowed

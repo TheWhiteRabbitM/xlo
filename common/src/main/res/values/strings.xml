@@ -1508,7 +1508,7 @@
     <string name="xlo_notification_like">%1$s liked your post</string>
     <string name="xlo_notification_share">%1$s shared your post</string>
     <string name="xlo_reaction_error">Your tap was not saved on the network. Try again.</string>
-    <string name="xlo_media_covered">Image from someone you don\'t follow. Tap to see it.</string>
+    <string name="xlo_media_covered">Image not downloaded yet. Tap to see it.</string>
     <string name="xlo_tab_for_you">For you</string>
     <string name="xlo_tab_following">Following</string>
     <string name="xlo_for_you_empty">No posts to show yet. Posts from people you don\'t follow will appear here when they publish.</string>
@@ -1561,4 +1561,58 @@
         <item quantity="one">%1$d hidden post</item>
         <item quantity="other">%1$d hidden posts</item>
     </plurals>
+    <string name="xlo_publish_not_confirmed">Nothing was published: you did not confirm.</string>
+    <string name="xlo_saylo_not_opened">SayLo could not be opened. Open it from your phone\'s apps.</string>
+    <string name="xlo_save_failed">The change was not saved. Try again.</string>
+    <string name="xlo_names_loading">Usernames are still loading. Try again shortly.</string>
+    <string name="xlo_search_incomplete">People and posts are still loading: something may be missing.</string>
+    <string name="xlo_lost_title">Put your old posts back online?</string>
+    <string name="xlo_lost_yes">Put them back</string>
+    <string name="xlo_lost_no">Leave them out</string>
+    <string name="xlo_leaving_title">Remove old posts from the network?</string>
+    <string name="xlo_leaving_yes">Go ahead</string>
+    <string name="xlo_photos_on_tap">Download photos only on tap</string>
+    <string name="xlo_photos_on_tap_explained">Also for people you follow. Photos that download by themselves can let the computers that hold them guess whom you follow.</string>
+    <string name="xlo_avatar">Profile of %1$s</string>
+    <string name="xlo_state_on">On</string>
+    <string name="xlo_state_off">Off</string>
+    <plurals name="xlo_lost_text">
+        <item quantity="one">%1$d post of yours is no longer on the network. If you deleted it from another phone, it would be visible to everyone again.</item>
+        <item quantity="other">%1$d posts of yours are no longer on the network. If you deleted any of them from another phone, they would be visible to everyone again.</item>
+    </plurals>
+    <plurals name="xlo_leaving_text">
+        <item quantity="one">There is not enough room: to make this change, your oldest post has to go.</item>
+        <item quantity="other">There is not enough room: to make this change, your %1$d oldest posts have to go.</item>
+    </plurals>
+    <plurals name="xlo_write_leaving">
+        <item quantity="one">To make room, your oldest post will leave the network.</item>
+        <item quantity="other">To make room, your %1$d oldest posts will leave the network.</item>
+    </plurals>
+    <plurals name="xlo_excess_chars">
+        <item quantity="one">Too long by %1$d character. Shorten it to continue.</item>
+        <item quantity="other">Too long by %1$d characters. Shorten it to continue.</item>
+    </plurals>
+    <string name="xlo_pcs">Linked PCs</string>
+    <string name="xlo_pcs_link">Link a PC</string>
+    <string name="xlo_pcs_explained">XLo for PC can publish through this phone, while XLo is open here and both are on the same network. Your keys stay in SayLo.</string>
+    <string name="xlo_pcs_rights">A linked PC can like, share and follow as you. XLo asks you here before every post, every deletion and every profile change.</string>
+    <string name="xlo_pcs_none">No PC is linked.</string>
+    <string name="xlo_pcs_connected">Connected</string>
+    <string name="xlo_pcs_not_connected">Not connected</string>
+    <string name="xlo_pcs_unlink">Unlink</string>
+    <string name="xlo_pcs_code_title">Type this code in XLo on the PC</string>
+    <string name="xlo_pcs_code_explained">It works once, for 5 minutes. Keep this page open and don\'t show the code to anybody.</string>
+    <string name="xlo_pcs_no_network">Connect the phone to Wi-Fi to link a PC.</string>
+    <string name="xlo_pcs_code_loading">Preparing the code…</string>
+    <string name="xlo_pcs_asks_post">%1$s wants to post</string>
+    <string name="xlo_pcs_asks_delete">%1$s wants to delete a post</string>
+    <string name="xlo_pcs_asks_profile">%1$s wants to change your profile</string>
+    <string name="xlo_pcs_reply_to">Reply to %1$s</string>
+    <string name="xlo_pcs_refuse_post">Don\'t post</string>
+    <string name="xlo_pcs_photo_removed">Removes your photo</string>
+    <string name="xlo_pcs_banner_removed">Removes your banner</string>
+    <string name="xlo_pcs_banner_color">Changes the banner color</string>
+    <string name="xlo_pcs_photo_new">New photo</string>
+    <string name="xlo_pcs_banner_new">New banner</string>
+    <string name="xlo_pcs_code_label">Linking code</string>
 </resources>

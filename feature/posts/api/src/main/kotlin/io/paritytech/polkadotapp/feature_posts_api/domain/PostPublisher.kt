@@ -13,6 +13,9 @@ interface PostPublisher {
      */
     suspend fun publish(thread: List<PostDraft>): Result<List<PublicPostId>>
 
+    /** How many of the oldest posts leave the network to make room for [thread], as far as this phone knows. */
+    suspend fun postsLeavingWith(thread: List<PostDraft>): Int
+
     /**
      * Takes the user's own [post] out of their feed, with what they reacted to it. Copies made by others stay, and so do
      * its files until the network drops them.

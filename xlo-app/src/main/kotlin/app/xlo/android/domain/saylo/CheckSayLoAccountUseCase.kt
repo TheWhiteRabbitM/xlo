@@ -7,12 +7,13 @@ import javax.inject.Inject
 class CheckSayLoAccountUseCase @Inject constructor(
     private val accountRepository: SayLoAccountRepository,
     private val gateway: SayLoGateway,
+    private val signOut: SignOutUseCase,
     private val dispatchers: CoroutineDispatchers,
 ) {
     /** Signs the user out when SayLo no longer lists XLo. Returns true if it did. */
     suspend operator fun invoke(): Boolean = withContext(dispatchers.io) {
         val mustSignOut = accountRepository.account.value != null && isGone()
-        if (mustSignOut) accountRepository.clear()
+        if (mustSignOut) signOut()
 
         mustSignOut
     }

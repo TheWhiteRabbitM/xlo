@@ -39,6 +39,7 @@ object XloIcons {
     val Gif = outlined("Gif", "M5,4.5 L19,4.5 A1.5,1.5 0 0 1 20.5,6 L20.5,18 A1.5,1.5 0 0 1 19,19.5 L5,19.5 A1.5,1.5 0 0 1 3.5,18 L3.5,6 A1.5,1.5 0 0 1 5,4.5 Z M10,10 A2.2,2.2 0 1 0 10,14 L10,12.3 L8.8,12.3 M12.8,9.5 L12.8,14.5 M15.5,14.5 L15.5,9.5 L18,9.5 M15.5,12 L17.6,12")
     val AddPost = outlined("AddPost", "M12,3.5 A8.5,8.5 0 1 1 12,20.5 A8.5,8.5 0 1 1 12,3.5 Z M12,8 L12,16 M8,12 L16,12")
     val Language = outlined("Language", "M12,3.5 A8.5,8.5 0 1 1 12,20.5 A8.5,8.5 0 1 1 12,3.5 Z M3.5,12 L20.5,12 M12,3.5 A12,12 0 0 1 12,20.5 A12,12 0 0 1 12,3.5 Z")
+    val Computer = outlined("Computer", "M3.5,4.5 L20.5,4.5 L20.5,16 L3.5,16 Z M12,16 L12,20 M8,20 L16,20")
     val Check = outlined("Check", "M4.5,12.5 L9.5,17.5 L19.5,7")
     val More = filled(
         "More",

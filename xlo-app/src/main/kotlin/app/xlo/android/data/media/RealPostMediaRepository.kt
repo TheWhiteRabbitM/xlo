@@ -53,6 +53,9 @@ private const val SHARED_FOLDER = "shared"
 
 private val DOWNLOAD_TIMEOUT = 30.seconds
 
+// A photo just prepared may not be in a draft yet.
+private val UNUSED_FILE_AGE = 1.hours
+
 // The network keeps a file for 201,600 blocks, a little more than 14 days. Until then SayLo answers that it is already stored.
 private val UPLOAD_LIFETIME = 14.days + 8.hours
 
@@ -121,6 +124,16 @@ class RealPostMediaRepository @Inject constructor(
 
                 File(File(context.cacheDir, SHARED_FOLDER), "$hash.jpg").also { jpeg.toByteArray().saveTo(it) }
             }
+        }
+    }
+
+    override suspend fun deleteUnused(needed: Set<DataByteArray>): Result<Unit> = withContext(dispatchers.io) {
+        runCancellableCatching {
+            val names = needed.map { it.toString() }.toSet()
+            val newestDeleted = System.currentTimeMillis() - UNUSED_FILE_AGE.inWholeMilliseconds
+            ownFiles.listFiles().orEmpty()
+                .filter { it.name !in names && it.lastModified() < newestDeleted }
+                .forEach { file -> if (file.delete()) preferences.removeField(UPLOADED_PREFIX + file.name) }
         }
     }
 

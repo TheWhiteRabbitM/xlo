@@ -225,6 +225,11 @@ class SignInWithSayLoTest {
         assertEquals("81a674eafd836171611586202acb9a6819a68457fdb5238c97f123962d2cc3f3", release.single().certificateSha256)
     }
 
+    @Test
+    fun `a debug build trusts only the debug SayLo`() {
+        assertEquals(listOf("app.saylo.android.debug"), trustedSayLoApps(isDebugBuild = true).apps.map { it.packageName })
+    }
+
     private fun installSayLo(certificate: ByteArray = GENUINE, canConnect: Boolean = true) {
         installApp(compose.activity, SAYLO, certificate, canConnect)
     }

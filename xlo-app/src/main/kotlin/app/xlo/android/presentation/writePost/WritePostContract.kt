@@ -4,6 +4,7 @@ import app.xlo.android.presentation.common.AuthorUiModel
 import app.xlo.android.presentation.common.PublishStatus
 import app.xlo.android.presentation.common.QuotedPostUiModel
 import app.xlo.android.presentation.common.SayLoPublishing
+import io.paritytech.polkadotapp.feature_posts_api.domain.model.MAX_POST_CHARS
 import io.paritytech.polkadotapp.feature_posts_api.domain.model.MAX_POST_MEDIA
 import io.paritytech.polkadotapp.feature_posts_api.domain.model.MAX_THREAD_POSTS
 import io.paritytech.polkadotapp.feature_posts_api.domain.model.PostMedia
@@ -21,6 +22,8 @@ interface WritePostContract {
 
     val state: StateFlow<WritePostUiState>
 
+    /** How many of the user's oldest posts leave the network if this one is published. */
+    val leavingPosts: StateFlow<Int>
     val published: Flow<Unit>
 
     val publishing: SayLoPublishing
@@ -49,6 +52,7 @@ interface WritePostContract {
 /** @property key stays the same when the posts before this one are removed. */
 data class ThreadPostUiState(val key: Int, val text: String, val media: ImmutableList<PostMedia>) {
     val hasContent: Boolean get() = text.isNotBlank() || media.isNotEmpty()
+    val excessChars: Int get() = (text.trim().length - MAX_POST_CHARS).coerceAtLeast(0)
 }
 
 data class WritePostUiState(
@@ -66,7 +70,7 @@ data class WritePostUiState(
 
     val isUploading: Boolean get() = status == PublishStatus.Publishing && posts.any { it.media.isNotEmpty() }
 
-    val canPublish: Boolean get() = posts.any { it.hasContent } && !isBusy
+    val canPublish: Boolean get() = posts.any { it.hasContent } && posts.none { it.excessChars > 0 } && !isBusy
 
     val canAddPost: Boolean get() = posts.all { it.hasContent } && posts.size < MAX_THREAD_POSTS && !isBusy
 

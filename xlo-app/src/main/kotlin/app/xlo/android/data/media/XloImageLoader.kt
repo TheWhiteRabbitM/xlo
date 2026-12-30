@@ -1,14 +1,17 @@
 package app.xlo.android.data.media
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Base64
+import androidx.core.graphics.drawable.toDrawable
 import app.xlo.android.domain.PostMediaRepository
 import coil.ImageLoader
 import coil.decode.DataSource
 import coil.decode.ImageDecoderDecoder
 import coil.decode.ImageSource
 import coil.decode.VideoFrameDecoder
+import coil.fetch.DrawableResult
 import coil.fetch.FetchResult
 import coil.fetch.Fetcher
 import coil.fetch.SourceResult
@@ -18,6 +21,9 @@ import io.paritytech.polkadotapp.feature_posts_api.domain.model.PostMedia
 import okio.Buffer
 
 private const val INLINE_PREFIX = "data:image/webp;base64,"
+
+// XLo writes at most 128: a feed that carries more was made to slow down who reads it.
+private const val MAX_INLINE_SIDE = 512
 
 /** Address of an image that is carried by the address itself. */
 fun DataByteArray.toInlineImageUri(): String = INLINE_PREFIX + Base64.encodeToString(value, Base64.NO_WRAP)
@@ -54,9 +60,12 @@ private class PostMediaFetcher(
 private class InlineImageFetcher(private val encoded: String, private val context: Context) : Fetcher {
     override suspend fun fetch(): FetchResult {
         val bytes = Base64.decode(encoded, Base64.DEFAULT)
-        check(bytes.hasReasonablePixels()) { "Not an image XLo can show" }
-
-        return SourceResult(ImageSource(Buffer().write(bytes), context), mimeType = null, DataSource.MEMORY)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        check(bounds.outWidth in 1..MAX_INLINE_SIDE && bounds.outHeight in 1..MAX_INLINE_SIDE) { "Not an image XLo can show" }
+        // Of an animation this reads only the first frame.
+        val bitmap = checkNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size)) { "Not an image XLo can show" }
+        return DrawableResult(bitmap.toDrawable(context.resources), isSampled = false, DataSource.MEMORY)
     }
 
     class Factory : Fetcher.Factory<Uri> {

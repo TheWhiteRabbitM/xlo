@@ -8,6 +8,7 @@ import app.xlo.android.data.media.xloImageLoader
 import app.xlo.android.data.network.XloLifecycleObserver
 import app.xlo.android.domain.CoverPhotoKeeper
 import app.xlo.android.domain.PostMediaRepository
+import app.xlo.android.domain.UnusedMediaCleaner
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import dagger.Lazy
@@ -31,6 +32,9 @@ class XloApp : Application(), ImageLoaderFactory {
     @Inject
     lateinit var coverPhotoKeeper: Lazy<CoverPhotoKeeper>
 
+    @Inject
+    lateinit var unusedMediaCleaner: Lazy<UnusedMediaCleaner>
+
     override fun onCreate() {
         super.onCreate()
 
@@ -42,6 +46,7 @@ class XloApp : Application(), ImageLoaderFactory {
         ProcessLifecycleOwner.get().lifecycleScope.launch {
             ProcessLifecycleOwner.get().withStarted { }
             coverPhotoKeeper.get().renew()
+            unusedMediaCleaner.get().clean()
         }
     }
 

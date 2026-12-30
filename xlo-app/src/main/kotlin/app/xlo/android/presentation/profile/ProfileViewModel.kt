@@ -9,6 +9,7 @@ import app.xlo.android.domain.timelineOf
 import app.xlo.android.domain.toEntries
 import app.xlo.android.domain.without
 import app.xlo.android.presentation.common.PostUiMapper
+import app.xlo.android.presentation.common.SaveFailures
 import app.xlo.android.presentation.common.compose.PersonUiModel
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -30,7 +31,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
-import timber.log.Timber
 
 @HiltViewModel(assistedFactory = ProfileViewModel.Factory::class)
 class ProfileViewModel @AssistedInject constructor(
@@ -42,23 +42,24 @@ class ProfileViewModel @AssistedInject constructor(
     private val postUiMapper: PostUiMapper,
     private val toggleFollow: ToggleFollowUseCase,
     private val toggleBlock: ToggleBlockUseCase,
+    override val saveFailures: SaveFailures,
 ) : BaseViewModel(), ProfileContract {
     override val state: StateFlow<LoadingState<ProfileUiState>> = combine(
         postUiMapper.toUiModels(feeds().map { it.map { feeds -> feeds.timelineOf(setOf(account), setOf(account)) } }),
         postUiMapper.toUiModels(feeds().map { it.map { feeds -> feeds.answersOf(account) } }),
         followRepository.followed(),
-        authorDirectory.me,
+        postUiMapper.context(),
         mutedRepository.muted(),
-    ) { result, answers, followed, me, muted ->
+    ) { result, answers, followed, context, muted ->
         result.map { posts ->
             ProfileUiState(
                 person = PersonUiModel(postUiMapper.toAuthor(account), isFollowed = account in followed),
                 bio = authorDirectory.profileOf(account)?.bio.orEmpty(),
                 cover = authorDirectory.profileOf(account)?.cover ?: 0,
                 coverPhoto = authorDirectory.profileOf(account)?.coverPhoto?.let(PostMedia::uriOf),
-                isCoverPhotoCovered = account != me && account !in followed,
+                isCoverPhotoCovered = context.isPhotoCovered(account),
                 isBlocked = account in muted.people,
-                ownFollowingCount = if (account == me) followed.size else null,
+                ownFollowingCount = if (account == context.me) followed.size else null,
                 posts = posts,
                 replies = answers.getOrDefault(persistentListOf()),
             )
@@ -68,11 +69,11 @@ class ProfileViewModel @AssistedInject constructor(
         .stateIn(this, SharingStarted.Eagerly, LoadingState.Loading)
 
     override fun onFollowToggled() = launchUnit {
-        toggleFollow(account).onFailure { Timber.e(it, "Failed to change the follow state") }
+        saveFailures.report(toggleFollow(account), "Failed to change the follow state")
     }
 
     override fun onBlockToggled() = launchUnit {
-        toggleBlock(account).onFailure { Timber.e(it, "Failed to change the block state") }
+        saveFailures.report(toggleBlock(account), "Failed to change the block state")
     }
 
     // The others are needed for what the account shared.

@@ -7,7 +7,9 @@ import app.xlo.android.domain.EntryReason
 import app.xlo.android.domain.KnownPostsRepository
 import app.xlo.android.domain.Muted
 import app.xlo.android.domain.MutedRepository
+import app.xlo.android.domain.PhotoSettingsRepository
 import app.xlo.android.domain.TimelineEntry
+import app.xlo.android.domain.signatureOf
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.domain.model.toSubstrateAddress
 import io.paritytech.polkadotapp.design.components.avatar.AvatarUiModel
@@ -102,14 +104,14 @@ class PostUiContext(
     feeds: PublicFeeds,
     val bookmarked: Set<PostRef>,
     private val muted: Muted,
-    private val trusted: Set<AccountId>,
+    private val downloaded: Set<AccountId>,
     val me: AccountId?,
 ) {
     val posts = feeds.posts.associateBy { it.ref }
     val continued = feeds.posts.continued()
 
     private val replies = feeds.posts.mapNotNull { it.replyTo }.groupingBy { it }.eachCount()
-    private val quotes = feeds.posts.mapNotNull { it.quote }.groupingBy { it }.eachCount()
+    private val quoters = feeds.posts.mapNotNull { post -> post.quote?.let { it to post.author } }.groupBy({ it.first }, { it.second })
     private val sharers = feeds.authorsOf(PostReactionKind.Share)
     private val likers = feeds.authorsOf(PostReactionKind.Like)
     private val shared = sharers.filterValues { me in it }.keys
@@ -117,7 +119,8 @@ class PostUiContext(
 
     fun replyCount(post: PostRef): Int = replies[post] ?: 0
 
-    fun shareCount(post: PostRef): Int = sharers[post].orEmpty().size + (quotes[post] ?: 0)
+    /** How many people shared or quoted it, each of them once. */
+    fun shareCount(post: PostRef): Int = (sharers[post].orEmpty() + quoters[post].orEmpty()).size
 
     fun likeCount(post: PostRef): Int = likers[post].orEmpty().size
 
@@ -125,8 +128,8 @@ class PostUiContext(
 
     fun isLiked(post: PostRef): Boolean = post in liked
 
-    /** False for people the user never chose to see. */
-    fun isTrusted(author: AccountId): Boolean = author in trusted
+    /** Whether the photos of [author] wait for a tap before they are downloaded. */
+    fun isPhotoCovered(author: AccountId): Boolean = author !in downloaded
 
     fun isHidden(post: PostRef): Boolean = muted.hides(post)
 
@@ -141,17 +144,22 @@ class PostUiMapper @Inject constructor(
     private val bookmarkRepository: BookmarkRepository,
     private val followRepository: FollowRepository,
     private val mutedRepository: MutedRepository,
+    private val photoSettingsRepository: PhotoSettingsRepository,
 ) {
     /** Emits again whenever a name, a bookmark or a reaction changes. */
     fun context(): Flow<PostUiContext> = combine(
         knownPostsRepository.feeds().map { it.getOrDefault(PublicFeeds.EMPTY) }.onStart { emit(PublicFeeds.EMPTY) },
         bookmarkRepository.bookmarks(),
-        followRepository.followed(),
+        downloadedAuthors(),
         mutedRepository.muted(),
         authorDirectory.profileChanges(),
-    ) { feeds, bookmarks, followed, muted, _ ->
+    ) { feeds, bookmarks, downloaded, muted, _ ->
         val me = authorDirectory.me.value
-        PostUiContext(feeds, bookmarks.map { it.ref }.toSet(), muted, trusted = followed + setOfNotNull(me), me)
+        PostUiContext(feeds, bookmarks.map { it.ref }.toSet(), muted, downloaded + setOfNotNull(me), me)
+    }
+
+    private fun downloadedAuthors(): Flow<Set<AccountId>> = combine(followRepository.followed(), photoSettingsRepository.isOnlyOnTap()) { followed, isOnlyOnTap ->
+        if (isOnlyOnTap) emptySet() else followed
     }
 
     fun toUiModels(entries: Flow<Result<List<TimelineEntry>>>): Flow<Result<ImmutableList<PostUiModel>>> {
@@ -196,7 +204,7 @@ class PostUiMapper @Inject constructor(
             replyToHandle = post.replyTo?.takeIf { it.author != post.author }?.let { toAuthor(it.author).handle },
             quote = post.quote?.let { toQuoted(it, context) },
             media = post.media.toImmutableList(),
-            isMediaCovered = !context.isTrusted(post.author),
+            isMediaCovered = context.isPhotoCovered(post.author),
             reason = reason?.let(::toUiModel),
             replyCount = context.replyCount(post.ref),
             shareCount = context.shareCount(post.ref),
@@ -211,14 +219,16 @@ class PostUiMapper @Inject constructor(
 
     private fun toUiModel(reason: EntryReason): PostReasonUiModel = when (reason) {
         is EntryReason.SharedBy ->
-            if (reason.account == authorDirectory.me.value) PostReasonUiModel.SharedByMe else PostReasonUiModel.SharedBy(toAuthor(reason.account).name)
-        is EntryReason.QuotedBy -> PostReasonUiModel.QuotedBy(toAuthor(reason.account).name)
-        is EntryReason.RepliedBy -> PostReasonUiModel.RepliedBy(toAuthor(reason.account).name)
-        is EntryReason.LikedBy -> PostReasonUiModel.LikedBy(toAuthor(reason.account).name)
+            if (reason.account == authorDirectory.me.value) PostReasonUiModel.SharedByMe else PostReasonUiModel.SharedBy(signature(reason.account))
+        is EntryReason.QuotedBy -> PostReasonUiModel.QuotedBy(signature(reason.account))
+        is EntryReason.RepliedBy -> PostReasonUiModel.RepliedBy(signature(reason.account))
+        is EntryReason.LikedBy -> PostReasonUiModel.LikedBy(signature(reason.account))
         is EntryReason.People -> PostReasonUiModel.People(reason.count)
         EntryReason.KnownAuthor -> PostReasonUiModel.KnownAuthor
         EntryReason.NewVoice -> PostReasonUiModel.NewVoice
     }
+
+    private fun signature(account: AccountId): String = toAuthor(account).let { signatureOf(it.name, it.handle) }
 
     fun toQuoted(ref: PostRef, context: PostUiContext): QuotedPostUiModel {
         val content = context.posts[ref]?.let {
@@ -227,7 +237,7 @@ class PostUiMapper @Inject constructor(
                 text = it.text,
                 createdAtSeconds = it.createdAtSeconds,
                 media = it.media.toImmutableList(),
-                isMediaCovered = !context.isTrusted(it.author),
+                isMediaCovered = context.isPhotoCovered(it.author),
             )
         }
         return QuotedPostUiModel(ref, content, isHidden = context.isHidden(ref))

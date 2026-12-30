@@ -5,13 +5,19 @@ import app.xlo.android.data.saylo.SayLoConnectResult
 import app.xlo.android.domain.saylo.SayLoAccountRepository
 import app.xlo.android.domain.saylo.SayLoAvailability
 import app.xlo.android.domain.saylo.SayLoGateway
+import app.xlo.android.domain.saylo.SignOutUseCase
 import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
 import io.paritytech.polkadotapp.common.utils.OneShotEventChannel
 import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.feature_posts_api.domain.FeedPublishException
 import io.paritytech.polkadotapp.feature_posts_api.domain.FeedPublishFailure
+import io.paritytech.polkadotapp.feature_posts_api.domain.FeedQuestion
+import io.paritytech.polkadotapp.feature_posts_api.domain.FeedQuestionException
+import io.paritytech.polkadotapp.feature_posts_api.domain.FeedQuestions
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -27,31 +33,54 @@ sealed interface PublishStatus {
     data class Failed(@param:StringRes val message: Int, val detail: String?) : PublishStatus
 }
 
-/** Runs what only SayLo can sign, and has the user open SayLo when its PIN or its permission is missing. */
+/**
+ * Runs what only SayLo can sign. It has the user open SayLo when its PIN or its permission is missing, and decide about
+ * their old posts when a change touches them.
+ */
 class SayLoPublishing @Inject constructor(
     private val accountRepository: SayLoAccountRepository,
     private val gateway: SayLoGateway,
+    private val signOut: SignOutUseCase,
+    private val feedQuestions: FeedQuestions,
     private val dispatchers: CoroutineDispatchers,
 ) {
     private val requests = OneShotEventChannel<String>()
-    private val askLock = Mutex()
-    private var answerCount = 0
-    private var lastAnswer = Result.success(Unit)
+    private val sayLoAnswers = SharedAnswers<Unit> { openSayLo() }
+    private val userAnswers = SharedAnswers(::askUser)
     private var answer = CompletableDeferred<Result<Unit>>()
+    private var decision = CompletableDeferred<Boolean?>()
+    private val asked = MutableStateFlow<FeedQuestion?>(null)
 
     /** Emits the package of the SayLo to ask. */
     val permissionRequests: Flow<String> = requests.receiveAsFlow()
 
-    suspend fun <T> run(action: suspend () -> Result<T>): Result<T> {
-        val first = action()
+    /** What the user has to decide before the change can go out. */
+    val question: StateFlow<FeedQuestion?> = asked
 
-        return if (first.exceptionOrNull().isSolvedBySayLo()) askSayLo().flatMap { action() } else first
+    suspend fun <T> run(action: suspend () -> Result<T>): Result<T> = run(canOpenSayLo = true, action)
+
+    private suspend fun <T> run(canOpenSayLo: Boolean, action: suspend () -> Result<T>): Result<T> {
+        val result = action()
+        val error = result.exceptionOrNull()
+
+        return when {
+            error is FeedQuestionException -> userAnswers.get(error.question).flatMap { run(canOpenSayLo, action) }
+            canOpenSayLo && error.isSolvedBySayLo() -> sayLoAnswers.get(Unit).flatMap { run(canOpenSayLo = false, action) }
+            else -> result
+        }
+    }
+
+    /** [isYes] is null when the user closed the question without deciding. */
+    fun onQuestionAnswered(isYes: Boolean?) {
+        decision.complete(isYes)
     }
 
     fun onPermissionResult(result: SayLoConnectResult) {
         val sameAccount = result is SayLoConnectResult.Connected && result.account.accountId == accountRepository.accountId.value
-        if (result is SayLoConnectResult.Connected) accountRepository.save(result.account)
-
+        if (result is SayLoConnectResult.Connected) {
+            if (!sameAccount) signOut.forgetAlerts()
+            accountRepository.save(result.account)
+        }
         answer.complete(
             when {
                 sameAccount && result.canPublish -> Result.success(Unit)
@@ -65,16 +94,18 @@ class SayLoPublishing @Inject constructor(
         answer.complete(failure(FeedPublishFailure.Unsupported))
     }
 
-    // Whoever was waiting while SayLo answered somebody else takes that answer: SayLo opens once for all.
-    private suspend fun askSayLo(): Result<Unit> {
-        val answersBefore = answerCount
+    private suspend fun askUser(question: FeedQuestion): Result<Unit> {
+        decision = CompletableDeferred()
+        asked.value = question
+        val isYes = try {
+            decision.await()
+        } finally {
+            asked.value = null
+        }
 
-        return askLock.withLock {
-            if (answerCount == answersBefore) {
-                lastAnswer = openSayLo()
-                answerCount++
-            }
-            lastAnswer
+        return when {
+            isYes == null || (!isYes && question is FeedQuestion.Leaving) -> failure(FeedPublishFailure.NotConfirmed)
+            else -> withContext(dispatchers.io) { feedQuestions.answer(question, isYes) }
         }
     }
 
@@ -93,8 +124,26 @@ class SayLoPublishing @Inject constructor(
 
     private fun Throwable?.isSolvedBySayLo(): Boolean {
         val failure = (this as? FeedPublishException)?.failure
-
         return failure == FeedPublishFailure.Locked || failure == FeedPublishFailure.NotAllowed
+    }
+}
+
+/** Whoever was waiting while the user answered somebody else takes that answer: the user is asked once for all. */
+private class SharedAnswers<Q>(private val ask: suspend (Q) -> Result<Unit>) {
+    private val askLock = Mutex()
+    private var count = 0
+    private var last = Result.success(Unit)
+
+    suspend fun get(question: Q): Result<Unit> {
+        val countBefore = count
+
+        return askLock.withLock {
+            if (count == countBefore) {
+                last = ask(question)
+                count++
+            }
+            last
+        }
     }
 }
 
@@ -115,5 +164,6 @@ private fun publishErrorMessage(error: Throwable): Int = when ((error as? FeedPu
     FeedPublishFailure.NoMediaSpace -> RCommon.string.xlo_media_no_space
     FeedPublishFailure.MediaNotStored -> RCommon.string.xlo_media_not_stored
     FeedPublishFailure.MediaUnsupported -> RCommon.string.xlo_media_update_saylo
+    FeedPublishFailure.NotConfirmed -> RCommon.string.xlo_publish_not_confirmed
     FeedPublishFailure.Unknown, null -> RCommon.string.xlo_write_error
 }

@@ -10,6 +10,12 @@ interface AuthorDirectory {
     /** Null while nobody is signed in. */
     val me: StateFlow<AccountId?>
 
+    /** Whether the registered usernames are known: until then [accountOf] finds nobody but the user. */
+    fun areNamesLoaded(): Boolean
+
+    /** Asks for the usernames again without waiting for the next attempt, if they are missing. */
+    fun retryNames()
+
     fun profileOf(account: AccountId): AuthorProfile?
 
     /** Who has the registered [username], whatever its case. */

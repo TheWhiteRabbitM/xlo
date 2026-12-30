@@ -12,5 +12,7 @@ import javax.inject.Inject
 class PeopleLinksViewModel @Inject constructor(
     private val authorDirectory: AuthorDirectory,
 ) : ViewModel() {
+    fun areNamesLoaded(): Boolean = authorDirectory.areNamesLoaded()
+
     fun accountOf(link: TextLink.Person): AccountId? = possibleNames(link.name).firstNotNullOfOrNull(authorDirectory::accountOf)
 }

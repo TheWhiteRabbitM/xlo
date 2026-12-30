@@ -29,6 +29,9 @@ interface PostMediaRepository {
 
     /** Like [prepare], for the wide photo at the top of the profile. Returns its hash. */
     suspend fun prepareCover(uri: String): Result<DataByteArray>
+
+    /** Deletes the files prepared on this phone that are not among the [needed] ones, except the most recent. */
+    suspend fun deleteUnused(needed: Set<DataByteArray>): Result<Unit>
 }
 
 class GifTooLongException : Exception("The GIF does not fit even when made smaller")

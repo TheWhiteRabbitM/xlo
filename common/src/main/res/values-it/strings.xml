@@ -1494,7 +1494,7 @@
     <string name="xlo_notification_like">A %1$s piace il tuo post</string>
     <string name="xlo_notification_share">%1$s ha condiviso il tuo post</string>
     <string name="xlo_reaction_error">Il tocco non è stato salvato sulla rete. Riprova.</string>
-    <string name="xlo_media_covered">Immagine di una persona che non segui. Tocca per vederla.</string>
+    <string name="xlo_media_covered">Immagine non ancora scaricata. Tocca per vederla.</string>
     <string name="xlo_tab_for_you">Per te</string>
     <string name="xlo_tab_following">Seguiti</string>
     <string name="xlo_for_you_empty">Ancora nessun post da mostrare. Qui compaiono i post di chi non segui, quando ne pubblicano.</string>
@@ -1547,4 +1547,58 @@
         <item quantity="one">%1$d post nascosto</item>
         <item quantity="other">%1$d post nascosti</item>
     </plurals>
+    <string name="xlo_publish_not_confirmed">Non è stato pubblicato niente: non hai confermato.</string>
+    <string name="xlo_saylo_not_opened">Impossibile aprire SayLo. Aprila dalle app del telefono.</string>
+    <string name="xlo_save_failed">La modifica non è stata salvata. Riprova.</string>
+    <string name="xlo_names_loading">I nomi utente stanno ancora arrivando. Riprova tra poco.</string>
+    <string name="xlo_search_incomplete">Persone e post stanno ancora arrivando: può mancare qualcosa.</string>
+    <string name="xlo_lost_title">Rimettere online i vecchi post?</string>
+    <string name="xlo_lost_yes">Rimettili online</string>
+    <string name="xlo_lost_no">Lasciali fuori</string>
+    <string name="xlo_leaving_title">Togliere vecchi post dalla rete?</string>
+    <string name="xlo_leaving_yes">Continua</string>
+    <string name="xlo_photos_on_tap">Scarica le foto solo al tocco</string>
+    <string name="xlo_photos_on_tap_explained">Anche per chi segui. Le foto che si scaricano da sole possono far capire chi segui ai computer che le conservano.</string>
+    <string name="xlo_avatar">Profilo di %1$s</string>
+    <string name="xlo_state_on">Attivo</string>
+    <string name="xlo_state_off">Non attivo</string>
+    <plurals name="xlo_lost_text">
+        <item quantity="one">%1$d tuo post non è più sulla rete. Se l\'hai cancellato da un altro telefono, tornerebbe visibile a tutti.</item>
+        <item quantity="other">%1$d tuoi post non sono più sulla rete. Se ne hai cancellato qualcuno da un altro telefono, tornerebbe visibile a tutti.</item>
+    </plurals>
+    <plurals name="xlo_leaving_text">
+        <item quantity="one">Non c\'è abbastanza spazio: per fare questa modifica deve uscire il tuo post più vecchio.</item>
+        <item quantity="other">Non c\'è abbastanza spazio: per fare questa modifica devono uscire i tuoi %1$d post più vecchi.</item>
+    </plurals>
+    <plurals name="xlo_write_leaving">
+        <item quantity="one">Per fare spazio, il tuo post più vecchio uscirà dalla rete.</item>
+        <item quantity="other">Per fare spazio, i tuoi %1$d post più vecchi usciranno dalla rete.</item>
+    </plurals>
+    <plurals name="xlo_excess_chars">
+        <item quantity="one">C\'è %1$d carattere di troppo. Accorcia il testo per continuare.</item>
+        <item quantity="other">Ci sono %1$d caratteri di troppo. Accorcia il testo per continuare.</item>
+    </plurals>
+    <string name="xlo_pcs">PC collegati</string>
+    <string name="xlo_pcs_link">Collega un PC</string>
+    <string name="xlo_pcs_explained">XLo per PC può pubblicare attraverso questo telefono, mentre XLo è aperta qui e tutti e due sono sulla stessa rete. Le tue chiavi restano in SayLo.</string>
+    <string name="xlo_pcs_rights">Un PC collegato può mettere Mi piace, condividere e seguire a tuo nome. XLo ti chiede conferma qui prima di ogni post, ogni eliminazione e ogni modifica del profilo.</string>
+    <string name="xlo_pcs_none">Nessun PC collegato.</string>
+    <string name="xlo_pcs_connected">Connesso</string>
+    <string name="xlo_pcs_not_connected">Non connesso</string>
+    <string name="xlo_pcs_unlink">Scollega</string>
+    <string name="xlo_pcs_code_title">Scrivi questo codice in XLo sul PC</string>
+    <string name="xlo_pcs_code_explained">Vale una volta sola, per 5 minuti. Tieni aperta questa pagina e non mostrare il codice a nessuno.</string>
+    <string name="xlo_pcs_no_network">Collega il telefono al Wi-Fi per aggiungere un PC.</string>
+    <string name="xlo_pcs_code_loading">Preparo il codice…</string>
+    <string name="xlo_pcs_asks_post">%1$s vuole pubblicare</string>
+    <string name="xlo_pcs_asks_delete">%1$s vuole eliminare un post</string>
+    <string name="xlo_pcs_asks_profile">%1$s vuole modificare il tuo profilo</string>
+    <string name="xlo_pcs_reply_to">Risposta a %1$s</string>
+    <string name="xlo_pcs_refuse_post">Non pubblicare</string>
+    <string name="xlo_pcs_photo_removed">Toglie la tua foto</string>
+    <string name="xlo_pcs_banner_removed">Toglie il tuo banner</string>
+    <string name="xlo_pcs_banner_color">Cambia il colore del banner</string>
+    <string name="xlo_pcs_photo_new">Nuova foto</string>
+    <string name="xlo_pcs_banner_new">Nuovo banner</string>
+    <string name="xlo_pcs_code_label">Codice di collegamento</string>
 </resources>

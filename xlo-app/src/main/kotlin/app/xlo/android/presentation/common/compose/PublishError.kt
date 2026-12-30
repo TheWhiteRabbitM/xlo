@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import app.xlo.android.presentation.common.PublishStatus
 import io.paritytech.polkadotapp.design.components.text.NovaText
@@ -24,4 +25,14 @@ fun PublishError(modifier: Modifier, error: PublishStatus.Failed) {
             }
         }
     }
+}
+
+/** Says by how much a text is too long, so that nothing pasted disappears without a word. */
+@Composable
+fun ExcessChars(count: Int) {
+    NovaText(
+        text = pluralStringResource(RCommon.plurals.xlo_excess_chars, count, count),
+        style = PolkadotTheme.typography.body.medium,
+        color = PolkadotTheme.colors.fg.error,
+    )
 }

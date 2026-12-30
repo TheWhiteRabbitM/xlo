@@ -3,10 +3,10 @@ package app.xlo.android.data.network
 import app.xlo.android.domain.AuthorDirectory
 import app.xlo.android.domain.AuthorProfile
 import app.xlo.android.domain.authorProfile
-import io.paritytech.polkadotapp.feature_posts_api.domain.ProfileRepository
 import app.xlo.android.domain.saylo.SayLoAccountRepository
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
+import io.paritytech.polkadotapp.feature_posts_api.domain.ProfileRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -26,6 +26,10 @@ class RealAuthorDirectory @Inject constructor(
     private val dispatchers: CoroutineDispatchers,
 ) : AuthorDirectory {
     override val me: StateFlow<AccountId?> = accountRepository.accountId
+
+    override fun areNamesLoaded(): Boolean = usernameDirectory.names.value != null
+
+    override fun retryNames() = usernameDirectory.retry()
 
     override fun profileOf(account: AccountId): AuthorProfile? {
         val signedIn = accountRepository.account.value?.takeIf { it.accountId == account }

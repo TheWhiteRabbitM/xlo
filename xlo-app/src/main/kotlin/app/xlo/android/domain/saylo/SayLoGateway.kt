@@ -16,7 +16,8 @@ interface SayLoGateway {
     /** Asks SayLo to make a file public. It can take minutes: call it off the main thread. */
     fun storeMedia(sayLoPackage: String, media: ByteArray): Result<Unit>
 
-    fun open(sayLoPackage: String)
+    /** Returns false when Android could not open it. */
+    fun open(sayLoPackage: String): Boolean
 }
 
 sealed interface SayLoAvailability {

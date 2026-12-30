@@ -2,6 +2,7 @@ package app.xlo.android
 
 import app.xlo.android.data.network.RealKnownPostsRepository
 import app.xlo.android.data.network.RealNotificationRepository
+import app.xlo.android.data.saylo.SayLoFeedOwner
 import app.xlo.android.di.SocialModule
 import app.xlo.android.domain.AuthorDirectory
 import app.xlo.android.domain.KnownPostsRepository
@@ -12,7 +13,10 @@ import dagger.Module
 import dagger.hilt.components.SingletonComponent
 import dagger.hilt.testing.TestInstallIn
 import io.paritytech.polkadotapp.feature_posts_api.domain.BookmarkRepository
+import io.paritytech.polkadotapp.feature_posts_api.domain.FeedOwner
+import io.paritytech.polkadotapp.feature_posts_api.domain.FeedQuestions
 import io.paritytech.polkadotapp.feature_posts_api.domain.FollowRepository
+import io.paritytech.polkadotapp.feature_posts_api.domain.OwnMediaRepository
 import io.paritytech.polkadotapp.feature_posts_api.domain.PostPublisher
 import io.paritytech.polkadotapp.feature_posts_api.domain.ProfileRepository
 import io.paritytech.polkadotapp.feature_posts_api.domain.ReactionRepository
@@ -27,6 +31,12 @@ interface DemoModule {
 
     @Binds
     fun bindProfileRepository(impl: DemoSocialNetwork): ProfileRepository
+
+    @Binds
+    fun bindFeedQuestions(impl: DemoSocialNetwork): FeedQuestions
+
+    @Binds
+    fun bindOwnMediaRepository(impl: DemoSocialNetwork): OwnMediaRepository
 
     @Binds
     fun bindPostMediaRepository(impl: DemoMediaStorage): PostMediaRepository
@@ -51,4 +61,7 @@ interface DemoModule {
 
     @Binds
     fun bindNotificationRepository(impl: RealNotificationRepository): NotificationRepository
+
+    @Binds
+    fun bindFeedOwner(impl: SayLoFeedOwner): FeedOwner
 }

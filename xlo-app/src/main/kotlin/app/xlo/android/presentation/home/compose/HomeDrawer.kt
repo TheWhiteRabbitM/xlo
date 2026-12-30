@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.xlo.android.presentation.common.AuthorUiModel
 import app.xlo.android.presentation.common.compose.FollowingCount
 import app.xlo.android.presentation.common.compose.XloIcons
+import app.xlo.android.presentation.common.compose.described
 import app.xlo.android.presentation.home.HomeContract
 import io.paritytech.polkadotapp.common.presentation.loading.dataOrNull
 import io.paritytech.polkadotapp.design.components.avatar.PolkadotAvatar
@@ -43,6 +44,7 @@ fun HomeDrawer(
     onOpenBookmarks: () -> Unit,
     onOpenContent: () -> Unit,
     onOpenLanguage: () -> Unit,
+    onOpenPcs: () -> Unit,
     onOpenSayLo: () -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -74,6 +76,10 @@ fun HomeDrawer(
                     close()
                     onOpenLanguage()
                 },
+                onOpenPcs = {
+                    close()
+                    onOpenPcs()
+                },
                 onOpenSayLo = {
                     close()
                     onOpenSayLo()
@@ -94,11 +100,12 @@ private fun HomeDrawerSheet(
     onOpenBookmarks: () -> Unit,
     onOpenContent: () -> Unit,
     onOpenLanguage: () -> Unit,
+    onOpenPcs: () -> Unit,
     onOpenSayLo: () -> Unit,
 ) {
     ModalDrawerSheet(drawerContainerColor = PolkadotTheme.colors.bg.surface.main) {
         Column(modifier = Modifier.padding(PolkadotTheme.spacings.large)) {
-            PolkadotAvatar(model = me.avatar, modifier = Modifier.size(40.dp), onClick = onOpenProfile)
+            PolkadotAvatar(model = me.avatar, modifier = Modifier.size(40.dp).described(stringResource(RCommon.string.xlo_avatar, me.name)), onClick = onOpenProfile)
             VerticalSpacer { small }
             NovaText(text = me.name, style = PolkadotTheme.typography.title.large.copy(fontWeight = FontWeight.Bold))
             NovaText(text = me.handle, style = PolkadotTheme.typography.body.large, color = PolkadotTheme.colors.fg.secondary)
@@ -109,6 +116,7 @@ private fun HomeDrawerSheet(
             DrawerItem(XloIcons.Bookmark, stringResource(RCommon.string.xlo_bookmarks), onOpenBookmarks)
             DrawerItem(XloIcons.Show, stringResource(RCommon.string.xlo_content), onOpenContent)
             DrawerItem(XloIcons.Language, stringResource(RCommon.string.xlo_language), onOpenLanguage)
+            DrawerItem(XloIcons.Computer, stringResource(RCommon.string.xlo_pcs), onOpenPcs)
             DrawerItem(
                 icon = XloIcons.SignIn,
                 title = stringResource(RCommon.string.xlo_saylo_title),

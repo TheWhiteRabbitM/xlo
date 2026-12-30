@@ -4,6 +4,7 @@ plugins {
     id("polkadotapp.android.application")
     id("polkadotapp.android.compose")
     id("polkadotapp.android.hilt")
+    alias(libs.plugins.kotlin.serialization)
 }
 
 val localProperties = gradleLocalProperties(rootDir, providers)
@@ -13,8 +14,8 @@ android {
 
     defaultConfig {
         applicationId = "app.xlo.android"
-        versionCode = 1
-        versionName = "0.1.0-beta.1"
+        versionCode = 2
+        versionName = "0.1.0-beta.2"
     }
 
     signingConfigs {

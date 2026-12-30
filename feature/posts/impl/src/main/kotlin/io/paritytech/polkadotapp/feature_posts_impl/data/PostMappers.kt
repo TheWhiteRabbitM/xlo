@@ -26,7 +26,7 @@ private const val IMAGE_KIND = 0
 private const val GIF_KIND = 1
 private const val MAX_MEDIA_SIDE = 10_000
 
-// A post without files keeps the id it had before posts could have them. The quote is left out: it travels apart.
+// A post without files keeps the id it had before posts could have them.
 fun FeedPost.postId(author: AccountId): PublicPostId {
     val content = if (media.isEmpty()) BinaryScale.encodeToByteArray(entry) else BinaryScale.encodeToByteArray(FeedPostContent(entry, media))
 

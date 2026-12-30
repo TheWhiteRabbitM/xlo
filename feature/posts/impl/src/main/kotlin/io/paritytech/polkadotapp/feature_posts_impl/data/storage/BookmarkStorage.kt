@@ -2,10 +2,8 @@ package io.paritytech.polkadotapp.feature_posts_impl.data.storage
 
 import io.novasama.substrate_sdk_android.extensions.fromHex
 import io.novasama.substrate_sdk_android.extensions.toHexString
-import io.paritytech.polkadotapp.common.data.storage.preferences.store.PreferencesSingleValueSerializer
 import io.novasama.substrate_sdk_android.koltinx_serialization_scale.binary.BinaryScale
-import io.paritytech.polkadotapp.common.data.storage.SingleValueStorage
-import io.paritytech.polkadotapp.common.data.storage.SingleValueStorageFactory
+import io.paritytech.polkadotapp.common.data.storage.preferences.store.PreferencesSingleValueSerializer
 import io.paritytech.polkadotapp.common.domain.model.DataByteArray
 import io.paritytech.polkadotapp.common.domain.model.hexToDataByteArray
 import io.paritytech.polkadotapp.feature_posts_api.domain.model.PublicPost
@@ -39,10 +37,10 @@ private class SavedBookmarksV3(val posts: List<SavedPost>, val media: List<List<
 @Serializable
 private class SavedPost(val id: DataByteArray, val author: DataByteArray, val entry: FeedEntry)
 
-fun SingleValueStorageFactory.bookmarkStorage(): SingleValueStorage<List<PublicPost>> {
-    return preferences(
+fun AccountStorageFactory.bookmarkStorage(): AccountStorage<List<PublicPost>> {
+    return create(
         key = KEY,
-        default = emptyList(),
+        empty = emptyList(),
         serializer = PreferencesSingleValueSerializer.from(toString = ::encode, fromString = ::decode),
     )
 }

@@ -16,7 +16,7 @@ interface FeedOwner {
     suspend fun publish(feed: ByteArray, current: ByteArray?, photo: ByteArray): Result<Unit>
 }
 
-enum class FeedPublishFailure { NotAllowed, Locked, Conflict, NoSpace, TooOften, Offline, Unsupported, TooLong, NoMediaSpace, MediaNotStored, MediaUnsupported, Unknown }
+enum class FeedPublishFailure { NotAllowed, Locked, Conflict, NoSpace, TooOften, Offline, Unsupported, TooLong, NoMediaSpace, MediaNotStored, MediaUnsupported, NotConfirmed, Unknown }
 
 /** @property detail what went wrong in technical words, only to be shown. */
 class FeedPublishException(val failure: FeedPublishFailure, val detail: String?) : Exception("The feed was not published: $failure, $detail") {

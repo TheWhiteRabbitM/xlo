@@ -11,6 +11,9 @@ interface SayLoAccountRepository {
     /** Already set when [account] is, so that screens opened by a sign-in can rely on it. */
     val accountId: StateFlow<AccountId?>
 
+    /** Everybody who signed in on this phone. */
+    fun knownAccounts(): Set<AccountId>
+
     fun save(account: SayLoAccount)
 
     fun clear()

@@ -8,10 +8,16 @@ import io.paritytech.polkadotapp.common.data.storage.preferences.Preferences
 import io.paritytech.polkadotapp.common.domain.model.toDataByteArray
 import io.paritytech.polkadotapp.feature_posts_api.domain.FeedPublishException
 import io.paritytech.polkadotapp.feature_posts_api.domain.FeedPublishFailure
+import io.paritytech.polkadotapp.feature_posts_api.domain.FeedQuestion
+import io.paritytech.polkadotapp.feature_posts_api.domain.FeedQuestionException
+import io.paritytech.polkadotapp.feature_posts_api.domain.OldTestPosts
+import io.paritytech.polkadotapp.feature_posts_api.domain.model.Changed
 import io.paritytech.polkadotapp.feature_posts_api.domain.model.PostDraft
 import io.paritytech.polkadotapp.feature_posts_api.domain.model.PostMedia
 import io.paritytech.polkadotapp.feature_posts_api.domain.model.PostMediaType
+import io.paritytech.polkadotapp.feature_posts_api.domain.model.PostReactionKind
 import io.paritytech.polkadotapp.feature_posts_api.domain.model.PostRef
+import io.paritytech.polkadotapp.feature_posts_api.domain.model.ProfileChanges
 import io.paritytech.polkadotapp.feature_posts_api.domain.model.PublicProfile
 import io.paritytech.polkadotapp.feature_posts_impl.data.codec.Feed
 import io.paritytech.polkadotapp.feature_posts_impl.data.codec.FeedCodec
@@ -35,10 +41,11 @@ class RealPostPublisherTest {
         every { getString(any()) } answers { saved[firstArg()] }
     }
 
-    private val storage = OwnFeedStorage(preferences, FeedCodec())
-    private val editor = OwnFeedEditor(owner, store, FeedStatementVerifier(FakeProver, TOPICS), FeedCodec(), TOPICS, storage)
+    private val storage = OwnFeedStorage(preferences, FeedCodec(), OldTestPosts(mayExist = false))
+    private val latest = LatestOwnFeed(storage)
+    private val editor = OwnFeedEditor(owner, store, FeedStatementVerifier(FakeProver, TOPICS), FeedCodec(), TOPICS, storage, latest)
     private val profiles = RealProfileRepository(owner, storage, editor)
-    private val publisher = RealPostPublisher(editor) { Instant.fromEpochSeconds(now++) }
+    private val publisher = RealPostPublisher(editor, owner, latest, FeedCodec()) { Instant.fromEpochSeconds(now++) }
 
     @Test
     fun `any number of posts takes a single statement`() = runTest {
@@ -190,6 +197,33 @@ class RealPostPublisherTest {
     }
 
     @Test
+    fun `old test posts and likes stay out of the public space and the profile goes on`() = runTest {
+        val parent = PostRef(BOB, entry(1, "parent").postId(BOB))
+        publisher.publishText("only a test").getOrThrow()
+        profiles.save(PublicProfile("Alice", "", avatar = null, cover = 0, coverPhoto = ALICE)).getOrThrow()
+        RealReactionRepository(owner, latest, editor) { Instant.fromEpochSeconds(now++) }.set(PostReactionKind.Like, parent, isOn = true).getOrThrow()
+        assertEquals(1, feed().likes.size)
+        store.stored.clear()
+
+        val newStorage = OwnFeedStorage(preferences, FeedCodec(), OldTestPosts(mayExist = true))
+        val newLatest = LatestOwnFeed(newStorage)
+        val newEditor = OwnFeedEditor(owner, store, FeedStatementVerifier(FakeProver, TOPICS), FeedCodec(), TOPICS, newStorage, newLatest)
+        val newPublisher = RealPostPublisher(newEditor, owner, newLatest, FeedCodec()) { Instant.fromEpochSeconds(now++) }
+        assertEquals("Alice", RealProfileRepository(owner, newStorage, newEditor).profiles.value[ALICE]?.name)
+        assertTrue(newStorage.feedOf(ALICE).likes.isEmpty())
+
+        newPublisher.publishText("public").getOrThrow()
+        assertEquals(listOf("public"), texts())
+        assertTrue(feed().likes.isEmpty())
+        assertEquals("Alice", feed().profile?.name)
+        assertEquals(ALICE, feed().coverPhoto)
+
+        store.stored.clear()
+        newPublisher.publishText("next").getOrThrow()
+        assertEquals(listOf("next", "public"), texts())
+    }
+
+    @Test
     fun `a quote is published with its post`() = runTest {
         val quoted = PostRef(BOB, entry(1, "parent").postId(BOB))
 
@@ -300,6 +334,77 @@ class RealPostPublisherTest {
 
         assertEquals(PublicProfile("ab c", "x".repeat(160), avatar = null, cover = 0, coverPhoto = null), hostile)
     }
+
+    @Test
+    fun `after a while the user decides whether lost posts come back`() = runTest {
+        publisher.publishText("first").getOrThrow()
+        store.stored.clear()
+        val restarted = editor()
+
+        val question = (publisherWith(restarted).publishText("second").exceptionOrNull() as FeedQuestionException).question
+        assertEquals(FeedQuestion.Lost(ALICE, posts = 1), question)
+        assertTrue(store.stored.isEmpty())
+
+        restarted.answer(question, isYes = true).getOrThrow()
+        publisherWith(restarted).publishText("second").getOrThrow()
+        assertEquals(listOf("second", "first"), texts())
+    }
+
+    @Test
+    fun `lost posts that are refused never come back and the profile stays`() = runTest {
+        profiles.save(PublicProfile("Alice", "", avatar = null, cover = 0, coverPhoto = null)).getOrThrow()
+        publisher.publishText("deleted elsewhere").getOrThrow()
+        store.stored.clear()
+        val restarted = editor()
+
+        restarted.answer(FeedQuestion.Lost(ALICE, posts = 1), isYes = false).getOrThrow()
+        publisherWith(restarted).publishText("new").getOrThrow()
+
+        assertEquals(listOf("new"), texts())
+        assertEquals("Alice", feed().profile?.name)
+    }
+
+    @Test
+    fun `a profile that pushes old posts out asks first`() = runTest {
+        repeat(9) { publisher.publishText("$it".repeat(1000)).getOrThrow() }
+        val before = texts()
+        val profile = PublicProfile("Alice", "x".repeat(160), avatar = ByteArray(1900) { it.toByte() }.toDataByteArray(), cover = 0, coverPhoto = null)
+
+        val question = (profiles.save(profile).exceptionOrNull() as FeedQuestionException).question
+        assertTrue(question is FeedQuestion.Leaving)
+        assertEquals(before, texts())
+
+        editor.answer(question, isYes = true).getOrThrow()
+        profiles.save(profile).getOrThrow()
+        assertEquals(before.dropLast(question.posts), texts())
+    }
+
+    @Test
+    fun `it is known before how many posts leave`() = runTest {
+        repeat(20) { publisher.publishText("post $it").getOrThrow() }
+
+        assertEquals(1, publisher.postsLeavingWith(listOf(draft("one more"))))
+        assertEquals(2, publisher.postsLeavingWith(listOf(draft("one"), draft("two"))))
+        assertEquals(20, texts().size)
+    }
+
+    @Test
+    fun `a name changed before the profile is read deletes nothing else`() = runTest {
+        profiles.save(PublicProfile("Alice", "Hello", avatar = ALICE, cover = 3, coverPhoto = BOB)).getOrThrow()
+        saved.clear()
+
+        val fresh = editor()
+        RealProfileRepository(owner, storage, fresh).save(ProfileChanges.NONE.copy(name = "Alicia")).getOrThrow()
+
+        assertEquals(PublicProfile("Alicia", "Hello", avatar = ALICE, cover = 3, coverPhoto = BOB), feed().profile?.toProfile(feed().coverPhoto))
+    }
+
+    private fun editor() = OwnFeedEditor(owner, store, FeedStatementVerifier(FakeProver, TOPICS), FeedCodec(), TOPICS, storage, LatestOwnFeed(storage))
+
+    private fun publisherWith(editor: OwnFeedEditor) = RealPostPublisher(editor, owner, latest, FeedCodec()) { Instant.fromEpochSeconds(now++) }
+
+    private suspend fun RealProfileRepository.save(profile: PublicProfile) =
+        save(ProfileChanges(profile.name, profile.bio, Changed(profile.avatar), profile.cover, Changed(profile.coverPhoto)))
 
     private fun feed(): Feed {
         val own = store.stored.single { it.proof.publicKey.contentEquals(ALICE.value) }

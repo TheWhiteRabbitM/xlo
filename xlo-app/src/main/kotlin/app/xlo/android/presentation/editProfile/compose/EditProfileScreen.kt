@@ -32,12 +32,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.xlo.android.presentation.common.PublishStatus
 import app.xlo.android.presentation.common.compose.AskSayLoEffect
+import app.xlo.android.presentation.common.compose.ExcessChars
 import app.xlo.android.presentation.common.compose.ProfileBanner
 import app.xlo.android.presentation.common.compose.PublishError
 import app.xlo.android.presentation.common.compose.XloButton
 import app.xlo.android.presentation.common.compose.XloOutlinedButton
 import app.xlo.android.presentation.common.compose.XloOverlayButton
 import app.xlo.android.presentation.common.compose.XloTopBar
+import app.xlo.android.presentation.common.compose.described
 import app.xlo.android.presentation.common.compose.profileCover
 import app.xlo.android.presentation.editProfile.EditProfileContract
 import app.xlo.android.presentation.editProfile.EditProfileUiState
@@ -90,8 +92,8 @@ fun EditProfileScreen(contract: EditProfileContract, onClose: () -> Unit) {
                     onRemove = contract::onAvatarRemoved,
                 )
                 VerticalSpacer { large }
-                ProfileField(PROFILE_NAME_FIELD_TAG, stringResource(RCommon.string.xlo_profile_name), state.name, isSingleLine = true, contract::onNameChanged)
-                ProfileField(PROFILE_BIO_FIELD_TAG, stringResource(RCommon.string.xlo_profile_bio), state.bio, isSingleLine = false, contract::onBioChanged)
+                ProfileField(PROFILE_NAME_FIELD_TAG, stringResource(RCommon.string.xlo_profile_name), state.name, state.excessNameChars, isSingleLine = true, contract::onNameChanged)
+                ProfileField(PROFILE_BIO_FIELD_TAG, stringResource(RCommon.string.xlo_profile_bio), state.bio, state.excessBioChars, isSingleLine = false, contract::onBioChanged)
                 NovaText(
                     text = stringResource(RCommon.string.xlo_profile_edit_notice, state.handle),
                     style = PolkadotTheme.typography.body.medium,
@@ -104,7 +106,7 @@ fun EditProfileScreen(contract: EditProfileContract, onClose: () -> Unit) {
                 VerticalSpacer { large }
                 XloButton(
                     text = stringResource(RCommon.string.xlo_profile_save),
-                    enabled = state.status != PublishStatus.Publishing,
+                    enabled = state.canSave,
                     loading = state.status == PublishStatus.Publishing,
                     onClick = contract::onSaveClicked,
                 )
@@ -149,7 +151,7 @@ private fun CoverChoice(selected: Int, onChoose: (Int) -> Unit) {
 @Composable
 private fun AvatarChoice(state: EditProfileUiState, onPick: () -> Unit, onRemove: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        PolkadotAvatar(model = state.avatar, modifier = Modifier.size(80.dp), onClick = onPick)
+        PolkadotAvatar(model = state.avatar, modifier = Modifier.size(80.dp).described(stringResource(RCommon.string.xlo_profile_photo_choose)), onClick = onPick)
         HorizontalSpacer { medium }
         Column(verticalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.small)) {
             XloOutlinedButton(stringResource(RCommon.string.xlo_profile_photo_choose), onPick)
@@ -159,7 +161,7 @@ private fun AvatarChoice(state: EditProfileUiState, onPick: () -> Unit, onRemove
 }
 
 @Composable
-private fun ProfileField(tag: String, label: String, value: String, isSingleLine: Boolean, onChange: (String) -> Unit) {
+private fun ProfileField(tag: String, label: String, value: String, excessChars: Int, isSingleLine: Boolean, onChange: (String) -> Unit) {
     NovaText(text = label, style = PolkadotTheme.typography.body.medium, color = PolkadotTheme.colors.fg.secondary)
     PolkadotInputField(
         modifier = Modifier.fillMaxWidth().padding(vertical = PolkadotTheme.spacings.small).testTag(tag),
@@ -167,6 +169,7 @@ private fun ProfileField(tag: String, label: String, value: String, isSingleLine
         onValueChange = onChange,
         singleLine = isSingleLine,
     )
+    if (excessChars > 0) ExcessChars(excessChars)
     HorizontalDivider(thickness = 0.5.dp, color = PolkadotTheme.colors.stroke.primary)
     VerticalSpacer { mediumIncreased }
 }

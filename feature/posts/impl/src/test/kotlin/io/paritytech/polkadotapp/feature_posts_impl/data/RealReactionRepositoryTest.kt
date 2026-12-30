@@ -6,6 +6,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.paritytech.polkadotapp.common.data.storage.preferences.Preferences
 import io.paritytech.polkadotapp.feature_posts_api.domain.FeedPublishFailure
+import io.paritytech.polkadotapp.feature_posts_api.domain.OldTestPosts
 import io.paritytech.polkadotapp.feature_posts_api.domain.model.PostReactionKind
 import io.paritytech.polkadotapp.feature_posts_api.domain.model.PostRef
 import io.paritytech.polkadotapp.feature_posts_impl.data.codec.FeedCodec
@@ -30,11 +31,12 @@ class RealReactionRepositoryTest {
         every { getString(any()) } answers { saved[firstArg()] }
     }
 
-    private val storage = OwnFeedStorage(preferences, FeedCodec())
-    private val editor = OwnFeedEditor(owner, store, FeedStatementVerifier(FakeProver, TOPICS), FeedCodec(), TOPICS, storage)
+    private val storage = OwnFeedStorage(preferences, FeedCodec(), OldTestPosts(mayExist = false))
+    private val latest = LatestOwnFeed(storage)
+    private val editor = OwnFeedEditor(owner, store, FeedStatementVerifier(FakeProver, TOPICS), FeedCodec(), TOPICS, storage, latest)
     private var now = 100L
     private val reactions = repository()
-    private val publisher = RealPostPublisher(editor) { Instant.fromEpochSeconds(now++) }
+    private val publisher = RealPostPublisher(editor, owner, latest, FeedCodec()) { Instant.fromEpochSeconds(now++) }
     private val first = PostRef(BOB, entry(1, "first").postId(BOB))
     private val second = PostRef(BOB, entry(2, "second").postId(BOB))
 
@@ -122,7 +124,7 @@ class RealReactionRepositoryTest {
         assertEquals(listOf("mine"), feed().posts.map { it.entry.text })
     }
 
-    private fun repository() = RealReactionRepository(owner, storage, editor) { Instant.fromEpochSeconds(now++) }
+    private fun repository() = RealReactionRepository(owner, LatestOwnFeed(storage), editor) { Instant.fromEpochSeconds(now++) }
 
     private fun feed() = FeedCodec().decode(store.stored.single().body.data).getOrThrow()
 

@@ -29,6 +29,7 @@ import app.xlo.android.presentation.common.compose.PostCallbacks
 import app.xlo.android.presentation.common.compose.PostList
 import app.xlo.android.presentation.common.compose.XloIcons
 import app.xlo.android.presentation.common.compose.XloTabs
+import app.xlo.android.presentation.common.compose.described
 import app.xlo.android.presentation.home.ForYouContract
 import app.xlo.android.presentation.home.HomeContract
 import app.xlo.android.presentation.home.HomeUiState
@@ -84,7 +85,8 @@ private fun HomeTopBar(me: AuthorUiModel, onOpenMenu: () -> Unit) {
                 .align(Alignment.CenterStart)
                 .padding(start = PolkadotTheme.spacings.mediumIncreased)
                 .size(32.dp)
-                .testTag(MENU_AVATAR_TAG),
+                .testTag(MENU_AVATAR_TAG)
+                .described(stringResource(RCommon.string.xlo_menu)),
             onClick = onOpenMenu,
         )
         NovaIcon(

@@ -1,8 +1,12 @@
 package app.xlo.android.presentation.writePost
 
 import androidx.annotation.StringRes
+import app.xlo.android.domain.AuthorDirectory
+import app.xlo.android.domain.DraftPost
+import app.xlo.android.domain.DraftRepository
 import app.xlo.android.domain.GifTooLongException
 import app.xlo.android.domain.PostMediaRepository
+import app.xlo.android.domain.WritePostTarget
 import app.xlo.android.presentation.common.AuthorUiModel
 import app.xlo.android.presentation.common.PostUiMapper
 import app.xlo.android.presentation.common.PublishStatus
@@ -14,26 +18,35 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.presentation.screens.BaseViewModel
 import io.paritytech.polkadotapp.common.utils.OneShotEventChannel
 import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.common.utils.launchUnit
+import io.paritytech.polkadotapp.common.utils.logFailure
+import io.paritytech.polkadotapp.feature_posts_api.domain.FeedPublishException
+import io.paritytech.polkadotapp.feature_posts_api.domain.FeedPublishFailure
 import io.paritytech.polkadotapp.feature_posts_api.domain.PostPublisher
-import io.paritytech.polkadotapp.feature_posts_api.domain.model.MAX_POST_CHARS
 import io.paritytech.polkadotapp.feature_posts_api.domain.model.MAX_POST_MEDIA
 import io.paritytech.polkadotapp.feature_posts_api.domain.model.PostDraft
 import io.paritytech.polkadotapp.feature_posts_api.domain.model.PostMedia
-import io.paritytech.polkadotapp.feature_posts_api.domain.model.PostRef
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import timber.log.Timber
+import kotlin.time.Duration.Companion.milliseconds
 import io.paritytech.polkadotapp.common.R as RCommon
 
 private val EMPTY_DRAFT = WritePostUiState(
@@ -46,17 +59,21 @@ private val EMPTY_DRAFT = WritePostUiState(
 
 private fun emptyPost(key: Int) = ThreadPostUiState(key, text = "", media = persistentListOf())
 
-/** What the first post answers or quotes. */
-class WritePostTarget(val replyTo: PostRef?, val quote: PostRef?)
+// Long enough not to write the draft down at every letter.
+private val SAVE_DELAY = 300.milliseconds
 
 @HiltViewModel(assistedFactory = WritePostViewModel.Factory::class)
 class WritePostViewModel @AssistedInject constructor(
+    @Assisted private val account: AccountId,
     @Assisted private val target: WritePostTarget,
     postUiMapper: PostUiMapper,
+    private val authorDirectory: AuthorDirectory,
+    private val draftRepository: DraftRepository,
     private val postPublisher: PostPublisher,
     private val mediaRepository: PostMediaRepository,
     override val publishing: SayLoPublishing,
 ) : BaseViewModel(), WritePostContract {
+
     private val publishedEvents = OneShotEventChannel<Unit>()
     private var isVisible = false
 
@@ -68,12 +85,31 @@ class WritePostViewModel @AssistedInject constructor(
         .map { context -> target.quote?.let { postUiMapper.toQuoted(it, context) } }
         .stateIn(this, SharingStarted.Eagerly, null)
 
-    override val state = MutableStateFlow(EMPTY_DRAFT)
+    override val state = MutableStateFlow(savedDraft())
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override val leavingPosts: StateFlow<Int> = state.map { it.posts }
+        .distinctUntilChanged()
+        .mapLatest {
+            delay(SAVE_DELAY)
+            postPublisher.postsLeavingWith(threadToPublish())
+        }
+        .stateIn(this, SharingStarted.Eagerly, 0)
 
     override val published = publishedEvents.receiveAsFlow()
 
+    init {
+        launchUnit {
+            state.map { it.posts }.distinctUntilChanged().drop(1).collectLatest {
+                delay(SAVE_DELAY)
+                saveDraft()
+            }
+        }
+    }
+
     override fun onVisibilityChanged(isVisible: Boolean) {
         this.isVisible = isVisible
+        if (!isVisible) launchUnit { saveDraft() }
         if (isVisible) {
             launchUnit {
                 val acceptsMedia = mediaRepository.canUpload()
@@ -84,9 +120,7 @@ class WritePostViewModel @AssistedInject constructor(
 
     override fun onPostFocused(index: Int) = state.update { it.copy(focused = index.coerceIn(it.posts.indices)) }
 
-    override fun onTextChanged(index: Int, text: String) {
-        if (text.length <= MAX_POST_CHARS) editPost(index) { it.copy(text = text) }
-    }
+    override fun onTextChanged(index: Int, text: String) = editPost(index) { it.copy(text = text) }
 
     override fun onPostAdded() {
         if (!state.value.canAddPost) return
@@ -133,13 +167,13 @@ class WritePostViewModel @AssistedInject constructor(
         if (!state.value.canPublish) return
 
         state.update { it.copy(status = PublishStatus.Publishing) }
-        val thread = state.value.posts.filter { it.hasContent }
-            .mapIndexed { index, post -> PostDraft(post.text.trim(), target.replyTo.takeIf { index == 0 }, target.quote.takeIf { index == 0 }, post.media) }
+        val thread = threadToPublish()
 
         launchUnit {
-            publishing.run { upload(thread.flatMap { it.media }).flatMap { postPublisher.publish(thread) } }
+            publishing.run { upload(thread.flatMap { it.media }).flatMap { publish(thread) } }
                 .onSuccess {
                     state.update { EMPTY_DRAFT.copy(acceptsMedia = it.acceptsMedia) }
+                    saveDraft()
                     if (isVisible) publishedEvents.send(Unit)
                 }
                 .onFailure { error ->
@@ -147,6 +181,24 @@ class WritePostViewModel @AssistedInject constructor(
                     state.update { it.copy(status = publishFailed(error)) }
                 }
         }
+    }
+
+    // The photos can take minutes: meanwhile somebody else may have signed in.
+    private suspend fun publish(thread: List<PostDraft>): Result<Unit> {
+        return if (authorDirectory.me.value == account) postPublisher.publish(thread).map { } else Result.failure(FeedPublishException(FeedPublishFailure.NotAllowed))
+    }
+
+    private fun threadToPublish(): List<PostDraft> = state.value.posts.filter { it.hasContent }
+        .mapIndexed { index, post -> PostDraft(post.text.trim(), target.replyTo.takeIf { index == 0 }, target.quote.takeIf { index == 0 }, post.media) }
+
+    private fun savedDraft(): WritePostUiState {
+        val posts = draftRepository.draftOf(account, target).mapIndexed { index, post -> ThreadPostUiState(key = index, post.text, post.media.toImmutableList()) }
+        return if (posts.isEmpty()) EMPTY_DRAFT else EMPTY_DRAFT.copy(posts = posts.toImmutableList())
+    }
+
+    private suspend fun saveDraft() {
+        val posts = state.value.posts.filter { it.hasContent }.map { DraftPost(it.text, it.media) }
+        draftRepository.save(account, target, posts).logFailure("Failed to save the draft")
     }
 
     // One at a time: they share the same storage reservation, and a retry starts from the first one missing.
@@ -172,6 +224,6 @@ class WritePostViewModel @AssistedInject constructor(
 
     @AssistedFactory
     interface Factory {
-        fun create(target: WritePostTarget): WritePostViewModel
+        fun create(account: AccountId, target: WritePostTarget): WritePostViewModel
     }
 }

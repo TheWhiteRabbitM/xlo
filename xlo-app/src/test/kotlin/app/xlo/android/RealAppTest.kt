@@ -2,10 +2,14 @@ package app.xlo.android
 
 import android.content.Context
 import android.os.Looper
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -22,6 +26,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.xlo.android.data.alerts.AlertsWorker
 import dagger.hilt.android.EntryPointAccessors
 import io.novasama.substrate_sdk_android.encrypt.Sr25519
+import app.xlo.android.presentation.home.compose.FOR_YOU_LIST_TAG
 import io.paritytech.polkadotapp.common.data.app.AppLifecycleState
 import io.paritytech.polkadotapp.common.domain.model.hexToDataByteArray
 import kotlinx.coroutines.CoroutineScope
@@ -83,16 +88,16 @@ class RealAppTest {
             val openedAt = System.currentTimeMillis()
             waitFor("a post for the user") { compose.onAllNodesWithContentDescription("Mi piace").fetchSemanticsNodes().isNotEmpty() }
             println("LIVE For you after ${System.currentTimeMillis() - openedAt} ms, new voices=${compose.onAllNodesWithText("Voce nuova").fetchSemanticsNodes().size}")
+            val word = wordOfAPost()
             compose.onNodeWithText("Seguiti").performClick()
 
             waitFor("an answer about the posts") { compose.onAllNodesWithText(FOLLOWING_EMPTY).fetchSemanticsNodes().isNotEmpty() }
             waitFor("the usernames") { usernames.exists() }
 
-            // Somebody the user does not follow wrote this word in a post.
-            System.getenv("XLO_LIVE_WORD")?.let { word ->
+            word?.let {
                 val startedAt = System.currentTimeMillis()
                 compose.onNodeWithContentDescription("Cerca").performClick()
-                compose.onNode(hasSetTextAction()).performTextInput(word)
+                compose.onNode(hasSetTextAction()).performTextInput(it)
                 waitFor("a post of a stranger") {
                     runCatching { compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription("Mi piace")) }.isSuccess
                 }
@@ -111,6 +116,22 @@ class RealAppTest {
         }
 
         lookForNewsWhileClosed()
+    }
+
+    /** A word that somebody the user does not follow wrote in a post, null if the posts on the screen have none. */
+    private fun wordOfAPost(): String? {
+        return compose.onAllNodes(hasClickAction() and hasAnyAncestor(hasTestTag(FOR_YOU_LIST_TAG))).fetchSemanticsNodes()
+            .mapNotNull { post ->
+                // The text comes after the line with the username and the time.
+                post.config.getOrElse(SemanticsProperties.Text) { emptyList() }
+                    .map { it.text }
+                    .dropWhile { " · " !in it }
+                    .drop(1)
+                    .firstOrNull { !it.startsWith("In risposta a") }
+            }
+            .flatMap { text -> Regex("\\p{L}{4,}").findAll(text).map { it.value } }
+            .maxByOrNull { it.length }
+            .also { println("LIVE word=$it") }
     }
 
     // The connection is off here: the check has to turn it on by itself.

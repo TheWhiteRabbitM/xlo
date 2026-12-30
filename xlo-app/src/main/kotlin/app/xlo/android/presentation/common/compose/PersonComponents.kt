@@ -31,7 +31,7 @@ fun PersonRow(person: PersonUiModel, onClick: () -> Unit, onFollowToggle: () -> 
             .clickable(onClick = onClick)
             .padding(horizontal = PolkadotTheme.spacings.mediumIncreased, vertical = PolkadotTheme.spacings.medium)
     ) {
-        PolkadotAvatar(model = person.author.avatar, modifier = Modifier.size(40.dp))
+        PolkadotAvatar(model = person.author.avatar, modifier = Modifier.size(40.dp).silent())
         HorizontalSpacer { small }
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

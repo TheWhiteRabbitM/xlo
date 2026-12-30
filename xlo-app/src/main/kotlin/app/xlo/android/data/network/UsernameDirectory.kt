@@ -18,10 +18,11 @@ import io.paritytech.polkadotapp.feature_dotns_gateway_impl.data.model.OnChainAc
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -65,6 +66,7 @@ class UsernameDirectory @Inject constructor(
 
     private var confirmed: Usernames = emptyMap()
     private val savedAreRead = CompletableDeferred<Unit>()
+    private val retries = Channel<Unit>(Channel.CONFLATED)
 
     init {
         CoroutineScope(SupervisorJob() + dispatchers.io).launch {
@@ -75,12 +77,20 @@ class UsernameDirectory @Inject constructor(
             }
             savedAreRead.complete(Unit)
 
-            while (true) delay(refresh())
+            while (true) {
+                val wait = refresh()
+                withTimeoutOrNull(wait) { retries.receive() }
+            }
         }
     }
 
     /** Returns once [names] holds what the phone already knew, if anything. */
     suspend fun awaitSaved() = savedAreRead.await()
+
+    /** Reads them again at once if there are none. */
+    fun retry() {
+        if (loaded.value == null) retries.trySend(Unit)
+    }
 
     fun accountOf(username: String): AccountId? = accounts[username.lowercase()]
 

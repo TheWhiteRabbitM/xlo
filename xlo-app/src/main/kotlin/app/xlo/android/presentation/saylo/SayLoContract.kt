@@ -2,6 +2,7 @@ package app.xlo.android.presentation.saylo
 
 import androidx.annotation.StringRes
 import app.xlo.android.data.saylo.SayLoConnectResult
+import app.xlo.android.domain.saylo.SayLoAccount
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import io.paritytech.polkadotapp.common.R as RCommon
@@ -11,6 +12,9 @@ interface SayLoContract {
 
     /** Emits the package of the SayLo that has to be asked. */
     val connectRequests: Flow<String>
+
+    /** Emits the string that says why SayLo did not open. */
+    val openFailures: Flow<Int>
 
     fun onConnectClicked()
 
@@ -25,7 +29,9 @@ interface SayLoContract {
     fun onOpenSayLoClicked()
 }
 
-data class SayLoUiState(val username: String?, val notice: SayLoNotice?)
+data class SayLoUiState(val account: SayLoAccount?, val notice: SayLoNotice?) {
+    val username: String? get() = account?.username
+}
 
 enum class SayLoNotice(@param:StringRes val message: Int) {
     NotInstalled(RCommon.string.xlo_saylo_not_installed),

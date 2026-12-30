@@ -28,11 +28,13 @@ import app.xlo.android.presentation.common.compose.FollowingCount
 import app.xlo.android.presentation.common.compose.PostCallbacks
 import app.xlo.android.presentation.common.compose.PostItem
 import app.xlo.android.presentation.common.compose.ProfileBanner
+import app.xlo.android.presentation.common.compose.SaveFailuresEffect
 import app.xlo.android.presentation.common.compose.WriteButtonClearance
 import app.xlo.android.presentation.common.compose.XloIcons
 import app.xlo.android.presentation.common.compose.XloOutlinedButton
 import app.xlo.android.presentation.common.compose.XloOverlayButton
 import app.xlo.android.presentation.common.compose.XloTabs
+import app.xlo.android.presentation.common.compose.silent
 import app.xlo.android.presentation.profile.ProfileContract
 import app.xlo.android.presentation.profile.ProfileUiState
 import io.paritytech.polkadotapp.common.presentation.loading.LoadingState
@@ -55,6 +57,7 @@ private val AvatarSize = 80.dp
 fun ProfileScreen(contract: ProfileContract, callbacks: PostCallbacks, onEdit: () -> Unit, onBack: () -> Unit) {
     val state by contract.state.collectAsStateWithLifecycle()
 
+    SaveFailuresEffect(contract.saveFailures)
     ProfileScreenInternal(state, callbacks, onEdit, onBack, contract::onFollowToggled, contract::onBlockToggled)
 }
 
@@ -130,7 +133,8 @@ private fun ProfileHeader(state: ProfileUiState, onEdit: () -> Unit, onFollowTog
                 .offset(y = CoverHeight - AvatarSize / 2)
                 .size(AvatarSize)
                 .border(4.dp, PolkadotTheme.colors.bg.surface.main, PolkadotTheme.shapes.full)
-                .padding(4.dp),
+                .padding(4.dp)
+                .silent(),
         )
         Box(
             modifier = Modifier
