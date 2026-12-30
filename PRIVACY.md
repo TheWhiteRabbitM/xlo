@@ -1,44 +1,52 @@
 # Privacy
 
-*For SayLo 0.1.0-beta.8. Last changed on 29 December 2026.*
+*For XLo 0.1.0-beta.1. Last changed on 30 December 2026.*
 
-SayLo is free and open source software on a public blockchain network. It is self-custodial: your keys stay with you. The project runs no backend, has no accounts of its own, shows no ads and collects no statistics about you. We can't read your messages, and we don't know who uses the app.
+XLo is for writing in public. It has no servers of ours, no ads and no statistics about you. This page says what becomes public, what doesn't, and what the computers of the network can notice.
+
+## What is public
+
+- Your posts, replies, quotes, photos and GIFs
+- What you like and what you share
+- Your profile: name, bio, photo and banner
+- Your username and your account, which are on the Polkadot network anyway
+
+It is signed with your account, so everybody can check that it comes from you. It isn't encrypted. Anybody can read it and keep a copy, also without XLo.
+
+Your account is the same one you use in SayLo. Whoever knows your SayLo username can find your posts, and the other way round.
 
 ## What stays on your phone
 
-Your keys, messages, contacts, groups and settings. If you delete the app they go with it, unless you made a backup. The message database is encrypted with a key kept by your phone. Photos, voice messages and other files are protected only by the phone's own encryption. A backup is a file you save where you like, locked with your password.
+Who you follow, your bookmarks, the posts you hid, the people you blocked and your settings. XLo has no backup: if you delete the app, they go with it. They are protected by the phone's own encryption.
 
-## What leaves your phone
+XLo never receives your keys or your recovery phrase. SayLo keeps them, signs your posts and sends them.
 
-- **Messages, photos and call set-up** travel encrypted through computers of the Polkadot network, run by many different operators. They can't read the content.
-- **Photos and other attachments** are stored, encrypted, on public Polkadot storage servers for a limited time. Neither you nor we can delete them earlier. SayLo removes hidden data, such as the place, from photos, videos and voice messages before sending them. Files sent as documents go as they are.
-- **Calls** connect the two phones directly, so the other person's phone can see your internet address. To set the call up, SayLo contacts public STUN servers run by Nextcloud and Framasoft, which see your address too. SayLo reminds you before your first call to each person.
-- **Group messages** go to each member as a separate encrypted copy. If you and a member aren't contacts, a member who knows you both passes your message on. That member is in the group and can read it. Your signature lets the others check that nobody changed it.
-- **A group invite link** shows your account and the group's name to anyone who has it. It doesn't show members or messages. That part of the link comes after the #, so the browser doesn't send it to the website that opens it. Whoever asks to join sends you an encrypted message, and only you can let them in.
-- **A hidden mark** in your first message to a contact tells their app that you use SayLo. It travels inside the encrypted message, and you can turn it off. Nicknames, timers and groups show it too.
-- **The check for new versions** reads a small file on SayLo's website once a day. GitHub hosts it and sees your internet address. SayLo sends nothing about you, and you can turn the check off.
-- **GIFs and stickers from your keyboard** are found by the keyboard, not by SayLo. What you search for goes to whoever makes your keyboard, under their rules.
-- **Photo links** for people whose app can't show a photo open a small page hosted on GitHub. GitHub sees the visit. The key that unlocks the photo is in the part of the link that browsers don't send.
+## Deleting
 
-## What others can see
+If you delete a post, XLo publishes your feed again without it. It disappears for everybody who uses XLo, except from the bookmarks of people who saved it. We can't delete the copies that others made. Its photos can stay on the network for about two weeks, and neither you nor we can remove them earlier.
 
-- Your username and your account are public on the Polkadot network, permanently.
-- Someone watching the network can see that you received a chat request, and when activity happens.
-- The network computers you connect to can see your internet address. A VPN hides it from them.
-- The people you write to can keep, copy or photograph what you send. Disappearing messages clear both phones only when both use SayLo. The same goes for deleting a message for everyone: the Polkadot app shows "Message deleted" instead, and may keep the original in its edit history.
+Before it sends photos, XLo makes them smaller and removes hidden data, such as the place where you took them.
+
+## What the network can notice
+
+XLo connects to public computers of the Polkadot network, run by independent operators. They see your internet address. A VPN hides it from them.
+
+- XLo asks for the posts of everybody, not only of the people you follow, and it searches usernames on your phone. This way the operators don't learn whose posts and profiles you open. There are two exceptions. Until XLo has the list of usernames, usually only the first time you open it, it asks only for your posts and those of the people you follow. And if a person has no username, or the list can't be loaded, opening their page asks for that person alone.
+- Before you publish, like or share, XLo asks for your own posts, so as not to lose any. The computer that answers can tell that your internet address goes with your account.
+- When your phone downloads a photo, the computer that has it can see which one. Photos from people you don't follow are downloaded only when you tap them.
+- The list of usernames comes from one operator, and XLo asks a second one to confirm what changed. Both see your internet address. On the first start, and until the second one answers, you see the names from the first alone.
+- If you turn on alerts, XLo connects every now and then while it is closed.
+
+A link in a post opens in your browser, and the site you visit sees you as any site does.
+
+## SayLo
+
+XLo asks SayLo for your username and your public account, and for the permission to publish. Each time you publish, it also hands your profile photo to SayLo, which uses it only if you choose so in its settings. You can disconnect XLo from SayLo at any time.
 
 ## Google parts
 
-SayLo doesn't use Google's push notifications. QR codes are read on your phone by ZXing, an open source library. The app still contains some closed source Google libraries inherited from the original app, for passkeys, device checks and push messages. The passkey one runs only if you choose to back up with a passkey. We can't vouch for everything those libraries do.
-
-## The website
-
-The website is hosted by GitHub, which sees your visit. It has no cookies or statistics of ours. The page about the Kusama idea loads a font from Google.
+XLo doesn't use Google's push notifications, and it has no Firebase service. It still contains two small closed source Google libraries, play-services-basement and play-services-tasks, inherited from the original app. None of XLo's screens use them.
 
 ## Permissions
 
-Camera, microphone, notifications and battery access are asked for only when a feature needs them. You can refuse, and only that feature stops working.
-
-## Questions
-
-Open an issue on this project's GitHub page. Issues are public: don't put your recovery phrase, messages or anything personal in them.
+XLo uses the network, and asks for the permission to show alerts only if you want them. It doesn't ask for the camera, the microphone, your contacts or your position. You pick photos with the phone's own picker, so XLo sees only those you choose.

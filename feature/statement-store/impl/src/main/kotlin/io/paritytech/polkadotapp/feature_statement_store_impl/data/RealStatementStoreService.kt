@@ -116,8 +116,7 @@ class RealStatementStoreService @Inject constructor(
             unsubscribeMethod = "statement_unsubscribeStatement"
         ).transformWhile { change ->
             val response = parseSubscriptionChange(change)
-            val statements = response.data.statements.map { parseStatement(it) }
-            emit(statements)
+            emit(response.data.readableStatements())
 
             response.data.remaining > 0
         }.collect { statements ->
@@ -138,8 +137,7 @@ class RealStatementStoreService @Inject constructor(
                 keepAwake.forAMoment()
                 runCatching {
                     val response = parseSubscriptionChange(change)
-                    val statements = response.data.statements.map { parseStatement(it) }
-                    StatementsPage(statements = statements, isComplete = response.data.remaining == 0)
+                    StatementsPage(statements = response.data.readableStatements(), isComplete = response.data.remaining == 0)
                 }
             }
         )
@@ -148,6 +146,13 @@ class RealStatementStoreService @Inject constructor(
     private fun parseSubscriptionChange(change: SubscriptionChange): StatementSubscriptionResponse {
         val tree = gson.toJsonTree(change.params.result)
         return gson.fromJson(tree, StatementSubscriptionResponse::class.java)
+    }
+
+    // Anyone can write in the store: one statement that cannot be read must not hide the others of its page.
+    private fun StatementSubscriptionResponse.Data.readableStatements(): List<Statement> = statements.mapNotNull { hexContent ->
+        runCatching { parseStatement(hexContent) }
+            .onFailure { Timber.w(it, "Skipped a statement that cannot be read") }
+            .getOrNull()
     }
 
     private fun parseStatement(hexContent: String): Statement {

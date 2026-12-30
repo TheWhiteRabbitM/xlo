@@ -161,6 +161,7 @@ alexzhirkevich-qrose = { group = "io.github.alexzhirkevich", name = "qrose", ver
 intercom = { group = "io.intercom.android", name = "intercom-sdk", version.ref = "intercom" }
 
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+robolectric = { module = "org.robolectric:robolectric", version = "4.16" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidJunit" }
 androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidTestRunner" }
 androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }

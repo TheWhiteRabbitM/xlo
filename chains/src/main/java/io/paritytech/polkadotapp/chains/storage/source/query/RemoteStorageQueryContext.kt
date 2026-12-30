@@ -35,9 +35,16 @@ class RemoteStorageQueryContextFactory(
         chainId: ChainId,
         subscriptionBuilder: SubstrateSubscriptionBuilder? = null,
         at: BlockHash? = null,
+    ): StorageQueryContext = createFor(chainRegistry.getSocket(chainId), chainId, subscriptionBuilder, at)
+
+    /** For a node other than the one [chainId] is connected to. */
+    suspend fun createFor(
+        socketService: SocketService,
+        chainId: ChainId,
+        subscriptionBuilder: SubstrateSubscriptionBuilder? = null,
+        at: BlockHash? = null,
     ): StorageQueryContext {
         val runtime = chainRegistry.getRuntime(chainId)
-        val socketService = chainRegistry.getSocket(chainId)
         return RemoteStorageQueryContext(
             bulkRetriever = bulkRetriever,
             socketService = socketService,

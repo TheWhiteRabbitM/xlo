@@ -11,7 +11,4 @@ dependencies {
     api(project(":tools:remoteconfig:api"))
 
     implementation(project(":tools:common"))
-
-    implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.remote.config)
 }

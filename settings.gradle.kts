@@ -22,6 +22,7 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Polkadot Community"
 include(":app")
+include(":xlo-app")
 include(":common")
 include(":design")
 include(":chains")
@@ -77,6 +78,8 @@ include(":feature:transfers:api")
 include(":feature:transfers:impl")
 include(":feature:usernames:api")
 include(":feature:usernames:impl")
+include(":feature:posts:api")
+include(":feature:posts:impl")
 include(":feature:wallet:api")
 include(":feature:wallet:impl")
 include(":feature:xcm:api")

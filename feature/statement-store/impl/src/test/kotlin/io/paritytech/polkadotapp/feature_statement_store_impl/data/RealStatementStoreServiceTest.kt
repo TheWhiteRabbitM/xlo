@@ -3,18 +3,27 @@ package io.paritytech.polkadotapp.feature_statement_store_impl.data
 import io.paritytech.polkadotapp.common.utils.KeepAwake
 import com.google.gson.Gson
 import io.novasama.substrate_sdk_android.encrypt.SignatureWrapper
+import io.novasama.substrate_sdk_android.extensions.toHexString
+import io.novasama.substrate_sdk_android.koltinx_serialization_scale.binary.BinaryScale
 import io.novasama.substrate_sdk_android.wsrpc.SocketService
 import io.novasama.substrate_sdk_android.wsrpc.request.DeliveryType
 import io.novasama.substrate_sdk_android.wsrpc.request.runtime.RuntimeRequest
 import io.novasama.substrate_sdk_android.wsrpc.response.RpcResponse
+import io.novasama.substrate_sdk_android.wsrpc.subscription.response.SubscriptionChange
 import io.paritytech.polkadotapp.chains.multiNetwork.ChainRegistry
 import io.paritytech.polkadotapp.chains.multiNetwork.KnownChains
 import io.paritytech.polkadotapp.chains.multiNetwork.connection.ChainConnection
 import io.paritytech.polkadotapp.feature_statement_store_api.data.Statement
+import io.paritytech.polkadotapp.feature_statement_store_api.data.TopicFilter
 import io.paritytech.polkadotapp.feature_statement_store_api.data.models.StatementStoreMessageProof
+import io.paritytech.polkadotapp.feature_statement_store_impl.data.models.scale.StatementFieldRemote
+import io.paritytech.polkadotapp.feature_statement_store_impl.data.models.scale.StatementRemote
+import io.paritytech.polkadotapp.feature_statement_store_impl.data.models.scale.toRemote
 import io.paritytech.polkadotapp.test_shared.any
 import io.paritytech.polkadotapp.test_shared.whenever
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToByteArray
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
@@ -55,6 +64,31 @@ class RealStatementStoreServiceTest {
         assertEquals("0x", encoded.take(2))
     }
 
+    @Test
+    fun `statements that cannot be read do not hide the others of their page`() = runBlocking<Unit> {
+        val good = hexOf(statement().toRemote())
+        val withoutData = hexOf(StatementRemote(statement().toRemote().fields.filterNot { it is StatementFieldRemote.Data }))
+        // A list of one field, the proof, of a kind that nobody knows.
+        val unknownProof = "0x040009"
+        val pages = listOf(good, withoutData, unknownProof, "0x", "not hex", good)
+        whenever(socketService.subscribe(any<RuntimeRequest>(), any<SocketService.ResponseListener<SubscriptionChange>>(), any())).thenAnswer { invocation ->
+            invocation.getArgument<SocketService.ResponseListener<SubscriptionChange>>(1).onNext(pageOf(pages))
+            mock(SocketService.Cancellable::class.java)
+        }
+
+        assertEquals(2, service.fetchStatements(FILTER).getOrThrow().size)
+        assertEquals(2, service.subscribeStatements(FILTER).first().getOrThrow().statements.size)
+    }
+
+    private fun hexOf(statement: StatementRemote) = BinaryScale.encodeToByteArray(statement).toHexString(withPrefix = true)
+
+    private fun pageOf(statements: List<String>): SubscriptionChange {
+        val result = mapOf("event" to "newStatements", "data" to mapOf("statements" to statements, "remaining" to 0))
+        val message = mapOf("jsonrpc" to "2.0", "method" to "statement_statement", "params" to mapOf("result" to result, "subscription" to "1"))
+
+        return Gson().fromJson(Gson().toJson(message), SubscriptionChange::class.java)
+    }
+
     private fun statement() = Statement(
         proof = StatementStoreMessageProof(SignatureWrapper.Sr25519(ByteArray(64)), ByteArray(32)),
         body = Statement.Body(expiry = 1u, data = byteArrayOf(1)),
@@ -62,5 +96,6 @@ class RealStatementStoreServiceTest {
 
     private companion object {
         const val PEOPLE = "people"
+        val FILTER = TopicFilter.MatchAll(listOf(ByteArray(32)))
     }
 }

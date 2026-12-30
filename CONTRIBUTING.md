@@ -1,4 +1,4 @@
-# Contributing to SayLo
+# Contributing to XLo
 
 Thanks for your interest in contributing! This project welcomes issues and pull
 requests. This guide explains how to get set up, what we expect in a
@@ -29,8 +29,8 @@ Clone and build:
 
 ```bash
 git clone <your-fork-url>
-cd polkadot-android-community
-./gradlew assembleDebug
+cd xlo
+./gradlew :xlo-app:assembleDebug
 ```
 
 ## Before You Open a Pull Request

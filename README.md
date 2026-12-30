@@ -1,58 +1,50 @@
-# SayLo
+# XLo
 
-**Say it low.** A private messenger for the Polkadot network, for Android 10 or later. It does chat, and nothing else.
-
-**[Website](https://thewhiterabbitm.github.io/saylo/)** · **[Download](https://github.com/TheWhiteRabbitM/saylo/releases)**
-
-Free and open source software (FOSS), self-custodial, peer-to-peer where it can be, and built on a public blockchain. No company behind it, no servers of ours, no tracking, no token.
-
-SayLo's own code is all open source, but the app still includes a few closed Google libraries inherited from the original: see [Google parts](./PRIVACY.md#google-parts).
+Public posts on the Polkadot network, for Android 10 or later. You sign in with [SayLo](https://github.com/TheWhiteRabbitM/saylo), and there is no server of ours in between.
 
 > [!WARNING]
-> Version 0.1.0-beta.8 is a test version. Its newest features passed automatic tests but have had little use on real phones. It has not been audited and it uses the real Polkadot network. Don't rely on it where a mistake could put you at risk.
+> Version 0.1.0-beta.1 is a test version. It has been used on very few phones and has not been audited. It uses the real Polkadot network, and everything you post is public.
 
-SayLo is an independent project. It is a modified version of [polkadot-android-community](https://github.com/paritytech/polkadot-android-community), the open source code of the Polkadot app published by Parity, taken at commit `735d7550` (that repository is now archived, and we follow its successor, [trinity-user-agents](https://github.com/paritytech/trinity-user-agents), for fixes) and changed from December 2026 onwards. Parity, the Web3 Foundation and the Polkadot Community Foundation did not make, review or endorse it. If something is wrong with SayLo, please report it here and not to them.
+XLo is an independent project, free and open source. It is a modified version of SayLo, which is a modified version of [polkadot-android-community](https://github.com/paritytech/polkadot-android-community), the open source code of the Polkadot app published by Parity. The XLo changes were made from December 2026 onwards. Parity, the Web3 Foundation and the Polkadot Community Foundation did not make, review or endorse it. It is not connected with X Corp.
 
 ## What it does
 
-- One-to-one chat with people on SayLo and on the Polkadot app, end-to-end encrypted
-- View-once messages and photos between SayLo users, and scheduled messages
-- Groups between SayLo users, with photos, voice messages, polls and timers. Members who aren't contacts reach each other through a member who knows both
-- Invite people to a group with a link or a QR code. Whoever made the group decides who gets in
-- Up to five chats pinned at the top of the list
-- A badge on contacts who use SayLo, and a notice when a new version is out
-- Photos, GIFs (also from the keyboard), voice messages, voice and video calls
-- Contact check by scanning a QR code, to be sure nobody is in the middle
-- Message database encrypted on the phone
-- Deleting a message for yourself or for everyone, with limits on the Polkadot app
-- Disappearing messages, hidden chats, a panic PIN and a screen shield
-- Chat backup in a file only your password opens
-- Notifications without a push server: a check every 15 minutes, or a permanent connection if you turn it on
-- English, Italian, Spanish, German and French
-
-There is no wallet screen, and SayLo doesn't send or collect payments.
-
-## How much do you have to trust us?
-
-As little as we can manage:
-
-- **Self-custodial.** Your keys are created and kept on your phone. Not your keys, not your chats.
-- **No backend.** Messages go through public nodes of the Polkadot network, run by independent operators. SayLo can switch between them.
-- **End-to-end encrypted.** The nodes relay ciphertext. You don't have to trust them with the content.
-- **Verifiable.** The code is here under the GPL. Read it, fork it, build it yourself.
-
-And where it isn't trustless or permissionless yet: registering a new username still needs an authorised app, nodes can see metadata such as your internet address, and this code has had no external audit. Don't trust, verify.
+- Posts up to 1,024 characters, threads, replies, photos and GIFs
+- Like, share and quote
+- **For you**, with posts from people you don't follow. Your phone works out the order and usually says why a post is there. You can turn the tab off
+- **Following**, newest first
+- Search for people by username, and for words and hashtags in the posts online now
+- A profile with name, bio, photo and banner
+- Hide a post, block a person, delete your own posts
+- Photos and banners from people you don't follow stay covered until you tap them. Profile pictures don't
+- Alerts for replies, mentions and quotes, if you turn them on
+- Bookmarks, kept on your phone
+- English, Italian, Spanish, French and German
 
 ## Before you install
 
-- **You need a Polkadot username.** SayLo can't register new ones yet. Create it in the official Polkadot app, then import the account with its recovery phrase. Type the phrase only on your own phone. Nobody from this project will ever ask you for it.
-- **One app at a time.** An account is active in either SayLo or the Polkadot app.
-- **People on the Polkadot app get no alert for your messages.** They see them when they open their app.
-- **Private doesn't mean invisible.** Read [PRIVACY.md](./PRIVACY.md) for what others can still see.
+- **You need [SayLo 0.1.0-beta.10](https://github.com/TheWhiteRabbitM/saylo/releases) or newer**, with an account that has a username. SayLo can't register new usernames yet: its page explains how to get one.
+- **SayLo holds the keys.** XLo learns your username and your public account, and SayLo asks you before it lets XLo publish.
+- **Posts are public.** Anyone can read and copy them, without XLo too.
+
+## What to expect
+
+- **It's quiet.** Few people post for now, and nothing is made up to fill the screen.
+- **It isn't an archive.** Your latest posts stay online, 20 at most. Older ones drop out. Your posts share a small space with your SayLo messages, and new messages can push them off the network until you publish again.
+- **Photos last about two weeks** on the network.
+- **Counts are what your phone can see now**, not totals. There are no follower numbers and no views, because the network doesn't have them.
+- **Alerts can be late.** No server can wake your phone, so XLo checks about every 15 minutes on Wi-Fi and every hour on mobile data. Android can delay that.
+- **Reading everybody costs data.** Each time it connects, XLo sends about 270 KB to ask for everybody's posts.
+- **Hiding and blocking work on your phone only.** A person you block isn't told and can still read your posts. Nobody moderates the network.
+- **A username doesn't prove that there is a person behind it.** It takes a device check or a payment, so making many accounts is harder, not impossible.
+- **A quote can change.** Whoever wrote a post can still swap the post it quotes and keep the likes. Fixing that needs a new post format.
+- No video, and no private messages: those are in SayLo.
+
+What others can see about you is in [PRIVACY.md](./PRIVACY.md). The [website](https://thewhiterabbitm.github.io/saylo/xlo/) shows how it works.
 
 ## Build it yourself
 
-You need JDK 21, the Android SDK (platform 36), NDK 29.0.14206865, Rust with `cargo-ndk`, Node.js 24 and Python 3. Linux is what we build on.
+You need JDK 21, the Android SDK (platform 36), NDK 29.0.14206865, Rust with `cargo-ndk` and Python 3. Linux is what we build on.
 
 ```bash
 rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
@@ -61,17 +53,15 @@ cargo install cargo-ndk
 cp local.properties.example local.properties              # then set the SDK and NDK paths
 cp app/google-services.example.json app/google-services.json
 keytool -genkeypair -keystore develop_key.jks -alias dev -keyalg RSA -keysize 2048 -validity 10000
-# put the password you chose in CI_KEYSTORE_PASS and CI_KEYSTORE_KEY_PASS
+# put the password you chose in CI_KEYSTORE_PASS and CI_KEYSTORE_KEY_PASS, and "dev" in CI_KEYSTORE_KEY_ALIAS
 
-./gradlew assembleVanillaDebug
+./gradlew :xlo-app:assembleDebug
 ```
 
-Always build the `vanilla` flavor. The Google file is a placeholder the build tools insist on: it connects to nothing. The networks and nodes SayLo uses are in [`saylo_config.json`](./tools/remoteconfig/impl/src/main/assets/saylo_config.json).
+XLo is the `xlo-app` module. The `app` module is SayLo, inherited with the code: don't install it from here. The Google file is a placeholder for that module, and XLo doesn't use it. Test and signed versions of XLo write in separate places, so they don't see each other's posts.
 
-For the signed version, set the four `RELEASE_KEYSTORE_*` values and run `./gradlew assembleVanillaRelease -Psaylo.splitAbi=true`.
-
-The rest of [`docs/`](./docs) comes from the original project and may describe parts SayLo doesn't use.
+For the signed version, set `XLO_RELEASE_KEYSTORE_FILE` and `XLO_RELEASE_KEYSTORE_PASS` in `local.properties` (the key's alias is `xlo`) and run `./gradlew :xlo-app:assembleRelease -Pxlo.splitAbi=true`.
 
 ## Licence
 
-[GNU General Public License v3.0](./LICENSE), like the original. The original code belongs to its authors. The message database uses SQLCipher, copyright Zetetic LLC, under its [BSD-style licence](https://www.zetetic.net/sqlcipher/license/). Polkadot is a trademark of its owner, and it is named here only to say what SayLo works with.
+[GNU General Public License v3.0](./LICENSE), like the original. The original code belongs to its authors. The database library is SQLCipher, copyright Zetetic LLC, under its [BSD-style licence](https://www.zetetic.net/sqlcipher/license/). Polkadot and X are trademarks of their owners.

@@ -1,0 +1,6 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="Theme.Xlo" parent="Theme.PolkadotApp.Dark">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">#FF0B0F1E</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/ic_launcher_foreground</item>
+    </style>
+</resources>
