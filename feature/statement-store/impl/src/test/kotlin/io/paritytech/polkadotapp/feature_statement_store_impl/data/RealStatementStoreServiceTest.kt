@@ -25,9 +25,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToByteArray
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.verifyNoInteractions
 
 class RealStatementStoreServiceTest {
     private val chainRegistry: ChainRegistry = mock(ChainRegistry::class.java)
@@ -65,6 +67,14 @@ class RealStatementStoreServiceTest {
     }
 
     @Test
+    fun `a statement without a topic is never sent`() = runBlocking<Unit> {
+        assertTrue(service.submitStatementOnce(statement(topic = null)).isFailure)
+        assertTrue(service.submitStatement(statement(topic = null)).isFailure)
+
+        verifyNoInteractions(socketService)
+    }
+
+    @Test
     fun `statements that cannot be read do not hide the others of their page`() = runBlocking<Unit> {
         val good = hexOf(statement().toRemote())
         val withoutData = hexOf(StatementRemote(statement().toRemote().fields.filterNot { it is StatementFieldRemote.Data }))
@@ -89,9 +99,9 @@ class RealStatementStoreServiceTest {
         return Gson().fromJson(Gson().toJson(message), SubscriptionChange::class.java)
     }
 
-    private fun statement() = Statement(
+    private fun statement(topic: ByteArray? = ByteArray(32)) = Statement(
         proof = StatementStoreMessageProof(SignatureWrapper.Sr25519(ByteArray(64)), ByteArray(32)),
-        body = Statement.Body(expiry = 1u, data = byteArrayOf(1)),
+        body = Statement.Body(expiry = 1u, topic1 = topic, data = byteArrayOf(1)),
     )
 
     private companion object {

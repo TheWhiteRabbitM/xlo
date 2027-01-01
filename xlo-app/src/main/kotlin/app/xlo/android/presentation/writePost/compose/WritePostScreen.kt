@@ -49,12 +49,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.xlo.android.domain.articles.firstArticleLink
+import app.xlo.android.presentation.articles.ArticleCardsContract
+import app.xlo.android.presentation.articles.compose.ArticleCard
 import app.xlo.android.presentation.common.AuthorUiModel
 import app.xlo.android.presentation.common.PublishStatus
 import app.xlo.android.presentation.common.QuotedPostUiModel
 import app.xlo.android.presentation.common.compose.AskSayLoEffect
 import app.xlo.android.presentation.common.compose.ExcessChars
 import app.xlo.android.presentation.common.compose.MediaTile
+import app.xlo.android.presentation.common.compose.OwnAvatar
 import app.xlo.android.presentation.common.compose.PublishError
 import app.xlo.android.presentation.common.compose.QuotedPost
 import app.xlo.android.presentation.common.compose.ReplyingTo
@@ -89,7 +93,7 @@ private val PickedMediaShape = RoundedCornerShape(16.dp)
 private val AvatarSize = 40.dp
 
 @Composable
-fun WritePostScreen(contract: WritePostContract, onClose: () -> Unit) {
+fun WritePostScreen(contract: WritePostContract, articles: ArticleCardsContract, onClose: () -> Unit) {
     val state by contract.state.collectAsStateWithLifecycle()
     val me by contract.me.collectAsStateWithLifecycle()
     val leavingPosts by contract.leavingPosts.collectAsStateWithLifecycle()
@@ -111,6 +115,7 @@ fun WritePostScreen(contract: WritePostContract, onClose: () -> Unit) {
         quote = quote,
         state = state,
         leavingPosts = leavingPosts,
+        articles = articles,
         callbacks = remember(contract) {
             WritePostCallbacks(
                 onFocus = contract::onPostFocused,
@@ -139,11 +144,12 @@ private class WritePostCallbacks(
 
 @Composable
 private fun WritePostScreenInternal(
-    me: AuthorUiModel,
+    me: AuthorUiModel?,
     replyToHandle: String?,
     quote: QuotedPostUiModel?,
     state: WritePostUiState,
     leavingPosts: Int,
+    articles: ArticleCardsContract,
     callbacks: WritePostCallbacks,
     onAddPost: () -> Unit,
     onAddPhoto: () -> Unit,
@@ -167,7 +173,7 @@ private fun WritePostScreenInternal(
         ) {
             state.posts.forEachIndexed { index, post ->
                 key(post.key) {
-                    ThreadPost(me, replyToHandle.takeIf { index == 0 }, quote.takeIf { index == 0 }, post, index, isLast = index == state.posts.lastIndex, isThread = state.isThread, callbacks)
+                    ThreadPost(me, replyToHandle.takeIf { index == 0 }, quote.takeIf { index == 0 }, post, index, isLast = index == state.posts.lastIndex, isThread = state.isThread, articles, callbacks)
                 }
             }
         }
@@ -178,20 +184,21 @@ private fun WritePostScreenInternal(
 
 @Composable
 private fun ThreadPost(
-    me: AuthorUiModel,
+    me: AuthorUiModel?,
     replyToHandle: String?,
     quote: QuotedPostUiModel?,
     post: ThreadPostUiState,
     index: Int,
     isLast: Boolean,
     isThread: Boolean,
+    articles: ArticleCardsContract,
     callbacks: WritePostCallbacks,
 ) {
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(focusRequester) { focusRequester.requestFocus() }
 
     Row(modifier = Modifier.fillMaxWidth().then(if (isLast) Modifier else Modifier.threadLine(AvatarSize, PolkadotTheme.colors.stroke.primary))) {
-        PolkadotAvatar(model = me.avatar, modifier = Modifier.size(AvatarSize).silent())
+        OwnAvatar(me, Modifier.size(AvatarSize).silent())
         HorizontalSpacer { medium }
         Column(modifier = Modifier.weight(1f).padding(bottom = PolkadotTheme.spacings.medium)) {
             if (replyToHandle != null) ReplyingTo(replyToHandle)
@@ -208,6 +215,7 @@ private fun ThreadPost(
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 placeholder = { NovaText(stringResource(placeholderFor(index, isReply = replyToHandle != null, isQuote = quote != null))) },
             )
+            LinkedArticlePreview(post.text, articles)
             PickedMedia(post.media, onRemove = { callbacks.onRemoveMedia(index, it) })
             if (quote != null) QuotedPost(Modifier, quote, onMediaClick = { _, _ -> })
         }
@@ -221,6 +229,18 @@ private fun ThreadPost(
                 )
             }
         }
+    }
+}
+
+/** What the readers will see in place of the link. */
+@Composable
+private fun LinkedArticlePreview(text: String, articles: ArticleCardsContract) {
+    val id = remember(text) { text.firstArticleLink()?.id }
+    val cards by articles.cards.collectAsStateWithLifecycle()
+
+    if (id != null) {
+        LaunchedEffect(id) { articles.onLinkShown(id, isDownloadAllowed = true) }
+        cards[id]?.let { ArticleCard(it, isPictureCovered = false, onClick = {}) }
     }
 }
 

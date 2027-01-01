@@ -27,7 +27,7 @@ class PostDetailViewModel @AssistedInject constructor(
     knownPostsRepository: KnownPostsRepository,
     private val postUiMapper: PostUiMapper,
 ) : BaseViewModel(), PostDetailContract {
-    override val me: StateFlow<AuthorUiModel> = postUiMapper.me(this)
+    override val me: StateFlow<AuthorUiModel?> = postUiMapper.me(this)
 
     override val state: StateFlow<LoadingState<PostDetailUiState>> = combine(
         knownPostsRepository.feedOf(ref.author),

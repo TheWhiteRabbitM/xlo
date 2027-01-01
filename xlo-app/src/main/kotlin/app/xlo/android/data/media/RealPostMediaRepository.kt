@@ -4,19 +4,12 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.core.net.toUri
+import app.xlo.android.data.articles.BulletinFiles
 import app.xlo.android.domain.PostMediaRepository
 import app.xlo.android.domain.saylo.SayLoAvailability
 import app.xlo.android.domain.saylo.SayLoGateway
-import dagger.Lazy
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.ipfs.multihash.Multihash
-import io.novasama.substrate_sdk_android.extensions.fromHex
-import io.novasama.substrate_sdk_android.wsrpc.executeAsync
-import io.novasama.substrate_sdk_android.wsrpc.request.DeliveryType
-import io.novasama.substrate_sdk_android.wsrpc.request.runtime.RuntimeRequest
-import io.paritytech.polkadotapp.chains.multiNetwork.ChainRegistry
-import io.paritytech.polkadotapp.chains.multiNetwork.KnownChains
-import io.paritytech.polkadotapp.chains.multiNetwork.getSocket
 import io.paritytech.polkadotapp.common.data.storage.preferences.Preferences
 import io.paritytech.polkadotapp.common.domain.model.CurrentTimeContext
 import io.paritytech.polkadotapp.common.domain.model.DataByteArray
@@ -31,7 +24,6 @@ import io.paritytech.polkadotapp.feature_posts_api.domain.model.PostMedia
 import io.paritytech.polkadotapp.feature_posts_api.domain.model.PostMediaType
 import io.paritytech.polkadotapp.tools_ipfs_api.Cid
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.UUID
@@ -39,7 +31,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.ExperimentalTime
 
 private const val FOLDER = "media"
@@ -48,10 +39,11 @@ private const val MAX_SOURCE_BYTES = 50 * 1024 * 1024
 private const val MAX_PIXELS = 16_000_000L
 private const val JPEG_QUALITY = 92
 
+// Articles carry larger pictures than posts, and each one waits for a tap.
+private const val MAX_ARTICLE_PICTURE_BYTES = 1024 * 1024
+
 // The only folder that other apps can be let into, see shared_files.xml.
 private const val SHARED_FOLDER = "shared"
-
-private val DOWNLOAD_TIMEOUT = 30.seconds
 
 // A photo just prepared may not be in a draft yet.
 private val UNUSED_FILE_AGE = 1.hours
@@ -63,8 +55,7 @@ private val UPLOAD_LIFETIME = 14.days + 8.hours
 class RealPostMediaRepository @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val gateway: SayLoGateway,
-    private val chainRegistry: Lazy<ChainRegistry>,
-    private val knownChains: KnownChains,
+    private val bulletinFiles: BulletinFiles,
     private val preferences: Preferences,
     private val imageCompressor: ImageCompressor,
     private val gifCompressor: GifCompressor,
@@ -111,7 +102,11 @@ class RealPostMediaRepository @Inject constructor(
     }
 
     override suspend fun fileOf(hash: DataByteArray): Result<File> = withContext(dispatchers.io) {
-        savedFileOf(hash)?.let { Result.success(it) } ?: download(hash)
+        savedFileOf(hash)?.let { Result.success(it) } ?: download(hash, MAX_MEDIA_BYTES)
+    }
+
+    override suspend fun articlePictureOf(hash: DataByteArray): Result<File> = withContext(dispatchers.io) {
+        savedFileOf(hash)?.let { Result.success(it) } ?: download(hash, MAX_ARTICLE_PICTURE_BYTES)
     }
 
     override suspend fun isOnPhone(hash: DataByteArray): Boolean = withContext(dispatchers.io) { savedFileOf(hash) != null }
@@ -140,20 +135,12 @@ class RealPostMediaRepository @Inject constructor(
     private fun savedFileOf(hash: DataByteArray): File? =
         listOf(ownFiles, downloadedFiles).map { File(it, hash.toString()) }.firstOrNull { it.exists() }
 
-    private suspend fun download(hash: DataByteArray): Result<File> = runCancellableCatching {
-        val cid = Cid.buildCidV1(Cid.Codec.Raw, Multihash.Type.blake2b_256, hash.value).toString()
-        val response = withTimeout(DOWNLOAD_TIMEOUT) {
-            chainRegistry.get().getSocket(knownChains.bulletIn).executeAsync(
-                request = RuntimeRequest(method = "bitswap_v1_get", params = listOf(cid)),
-                deliveryType = DeliveryType.AT_MOST_ONCE,
-            )
+    private suspend fun download(hash: DataByteArray, maxBytes: Int): Result<File> {
+        return bulletinFiles.read(Cid.buildCidV1(Cid.Codec.Raw, Multihash.Type.blake2b_256, hash.value)).mapCatching { bytes ->
+            check(bytes.size <= maxBytes && bytes.hasReasonablePixels()) { "Not an image XLo can show" }
+
+            File(downloadedFiles, hash.toString()).also { bytes.saveTo(it) }
         }
-        val bytes = checkNotNull(response.result as? String) { "The network has no such file: ${response.error?.message}" }.fromHex()
-
-        check(bytes.blake2b256().contentEquals(hash.value)) { "The node sent another file" }
-        check(bytes.size <= MAX_MEDIA_BYTES && bytes.hasReasonablePixels()) { "Not an image XLo can show" }
-
-        File(downloadedFiles, hash.toString()).also { bytes.saveTo(it) }
     }
 
     private fun read(uri: String): ByteArray {

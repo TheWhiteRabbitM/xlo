@@ -11,6 +11,8 @@ import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
 import io.paritytech.polkadotapp.feature_posts_api.domain.FollowRepository
 import io.paritytech.polkadotapp.feature_posts_api.domain.ReactionRepository
+import io.paritytech.polkadotapp.feature_posts_api.domain.SavedPosts
+import io.paritytech.polkadotapp.feature_posts_api.domain.SavedPostsRepository
 import io.paritytech.polkadotapp.feature_posts_api.domain.TimelineRepository
 import io.paritytech.polkadotapp.feature_posts_api.domain.model.PublicFeeds
 import kotlinx.coroutines.CoroutineScope
@@ -52,6 +54,7 @@ class RealKnownPostsRepository @Inject constructor(
     private val timelineRepository: TimelineRepository,
     followRepository: FollowRepository,
     reactionRepository: ReactionRepository,
+    savedPostsRepository: SavedPostsRepository,
     private val authorDirectory: AuthorDirectory,
     private val mutedRepository: MutedRepository,
     private val connections: ChainConnectionRefCounter,
@@ -68,6 +71,7 @@ class RealKnownPostsRepository @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     private val published = accounts
         .flatMapLatest { known -> timelineRepository.feedsOf(known.accounts).map { Answer(it, known.hasEverybody) } }
+        .combine(savedPostsRepository.savedPosts()) { answer, saved -> Answer(answer.feeds.map { it.with(saved) }, answer.isOfEverybody) }
         .shared()
 
     private val visible = combine(
@@ -95,6 +99,11 @@ class RealKnownPostsRepository @Inject constructor(
     private fun feedAskedAlone(author: AccountId): Flow<Result<PublicFeeds>> = flow {
         val everybody = withTimeoutOrNull(NAMES_LIMIT) { authorDirectory.everybody().first { it.isNotEmpty() } }.orEmpty()
         if (author !in everybody) emitAll(timelineRepository.feedsOf(setOf(author)))
+    }
+
+    // The user's posts do not disappear from their own screens when the network loses them.
+    private fun PublicFeeds.with(saved: SavedPosts): PublicFeeds {
+        return if (saved.posts.isEmpty()) this else PublicFeeds((posts + saved.posts).distinctBy { it.ref }.sortedByDescending { it.createdAtSeconds }, reactions)
     }
 
     private fun PublicFeeds.writtenBy(author: AccountId) = PublicFeeds(posts.filter { it.author == author }, reactions.filter { it.author == author })

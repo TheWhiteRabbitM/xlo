@@ -8,7 +8,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.StateFlow
 
 interface HomeContract {
-    val me: StateFlow<AuthorUiModel>
+    val me: StateFlow<AuthorUiModel?>
 
     /** Null for the moment it takes to read them. */
     val tabs: StateFlow<HomeTabs?>

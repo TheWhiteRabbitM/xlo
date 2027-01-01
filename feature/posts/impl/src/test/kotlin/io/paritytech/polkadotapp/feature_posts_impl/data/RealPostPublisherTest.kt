@@ -24,6 +24,7 @@ import io.paritytech.polkadotapp.feature_posts_impl.data.codec.FeedCodec
 import io.paritytech.polkadotapp.feature_posts_impl.data.codec.FeedProfile
 import io.paritytech.polkadotapp.feature_posts_impl.data.storage.OwnFeedStorage
 import io.paritytech.polkadotapp.feature_statement_store_api.data.Statement
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -45,6 +46,8 @@ class RealPostPublisherTest {
     private val latest = LatestOwnFeed(storage)
     private val editor = OwnFeedEditor(owner, store, FeedStatementVerifier(FakeProver, TOPICS), FeedCodec(), TOPICS, storage, latest)
     private val profiles = RealProfileRepository(owner, storage, editor)
+    private val onNetwork = OwnFeedOnNetwork()
+    private val savedPosts = RealSavedPostsRepository(owner, latest, storage, onNetwork, editor, FeedCodec())
     private val publisher = RealPostPublisher(editor, owner, latest, FeedCodec()) { Instant.fromEpochSeconds(now++) }
 
     @Test
@@ -398,6 +401,42 @@ class RealPostPublisherTest {
 
         assertEquals(PublicProfile("Alicia", "Hello", avatar = ALICE, cover = 3, coverPhoto = BOB), feed().profile?.toProfile(feed().coverPhoto))
     }
+
+    @Test
+    fun `a post that the network did not keep stays on the phone and can be published again`() = runTest {
+        publisher.publishText("kept").getOrThrow()
+        val old = feedData()
+        publisher.publishText("dropped").getOrThrow()
+
+        assertTrue(savedPosts().first().posts.isEmpty())
+        onNetwork.update(OwnFeedAnswer(ALICE, old))
+        val arriving = savedPosts().first()
+        assertEquals(listOf("dropped"), arriving.posts.map { it.text })
+        assertTrue(arriving.areArriving)
+
+        store.stored.clear()
+        onNetwork.update(OwnFeedAnswer(ALICE, data = null))
+        val offline = savedPosts().first { !it.areArriving }
+        assertEquals(listOf("dropped", "kept"), offline.posts.map { it.text })
+
+        savedPosts.publishAgain().getOrThrow()
+        assertEquals(listOf("dropped", "kept"), texts())
+        onNetwork.update(OwnFeedAnswer(ALICE, feedData()))
+        assertTrue(savedPosts().first().posts.isEmpty())
+    }
+
+    @Test
+    fun `what another phone deleted is not called missing`() = runTest {
+        publisher.publishText("deleted elsewhere").getOrThrow()
+
+        onNetwork.update(OwnFeedAnswer(ALICE, encodeV1(emptyList())))
+
+        assertTrue(savedPosts().first().posts.isEmpty())
+    }
+
+    private fun savedPosts() = savedPosts.savedPosts()
+
+    private fun feedData() = store.stored.single().body.data
 
     private fun editor() = OwnFeedEditor(owner, store, FeedStatementVerifier(FakeProver, TOPICS), FeedCodec(), TOPICS, storage, LatestOwnFeed(storage))
 

@@ -70,6 +70,10 @@ class SayLoViewModel @Inject constructor(
         signOut()
     }
 
+    override fun onSignInLeft() {
+        notice.value = null
+    }
+
     override fun onOpenSayLoClicked() = launchUnit {
         when (val sayLo = withContext(dispatchers.io) { gateway.availability() }) {
             is SayLoAvailability.Ready -> if (!gateway.open(sayLo.sayLoPackage)) openFailureEvents.send(RCommon.string.xlo_saylo_not_opened)

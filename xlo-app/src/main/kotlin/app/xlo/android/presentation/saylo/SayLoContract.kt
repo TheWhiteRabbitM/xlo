@@ -24,6 +24,9 @@ interface SayLoContract {
 
     fun onSignOutClicked()
 
+    /** The user left the sign-in screen without signing in. */
+    fun onSignInLeft()
+
     fun onAppStarted()
 
     fun onOpenSayLoClicked()

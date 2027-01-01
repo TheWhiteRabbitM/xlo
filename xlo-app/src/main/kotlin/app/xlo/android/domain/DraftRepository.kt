@@ -15,7 +15,11 @@ interface DraftRepository {
     fun mediaOf(account: AccountId): Set<DataByteArray>
 }
 
-/** What the first post of a draft answers or quotes. */
-data class WritePostTarget(val replyTo: PostRef?, val quote: PostRef?)
+/**
+ * What the first post of a draft answers or quotes.
+ *
+ * @property sharedText what the draft starts from, when the user is sharing something
+ */
+data class WritePostTarget(val replyTo: PostRef?, val quote: PostRef?, val sharedText: String?)
 
 data class DraftPost(val text: String, val media: List<PostMedia>)

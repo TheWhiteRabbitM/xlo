@@ -18,3 +18,10 @@ fun confirmedUsernames(confirmed: Usernames, read: Usernames, secondAnswer: User
 
     return (confirmed - agreed.toSet()) + read.filterKeys(agreed.toSet()::contains)
 }
+
+/** Adds the people who are only on the People chain. A name that Asset Hub gives to one account never shows for another. */
+fun Usernames.withPeople(people: Usernames): Usernames {
+    val taken = values.mapTo(mutableSetOf()) { it.lowercase() }
+
+    return this + people.filter { (account, name) -> account !in this && name.lowercase() !in taken }
+}

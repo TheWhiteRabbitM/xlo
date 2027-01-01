@@ -5,6 +5,8 @@ import app.xlo.android.domain.HomeTabsRepository
 import app.xlo.android.domain.MutedRepository
 import app.xlo.android.domain.PhotoSettingsRepository
 import app.xlo.android.domain.ToggleBlockUseCase
+import app.xlo.android.domain.articles.ArticleId
+import app.xlo.android.domain.articles.hiddenArticle
 import app.xlo.android.presentation.common.PostUiMapper
 import app.xlo.android.presentation.common.SaveFailures
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -54,6 +56,10 @@ class ContentViewModel @Inject constructor(
 
     override fun onPostHidden(post: PostRef) = launchUnit {
         saveFailures.report(mutedRepository.hide(post), FAILURE).onSuccess { messageEvents.send(RCommon.string.xlo_post_hidden) }
+    }
+
+    override fun onArticleHidden(id: ArticleId, author: AccountId) = launchUnit {
+        saveFailures.report(mutedRepository.hide(hiddenArticle(id, author)), FAILURE).onSuccess { messageEvents.send(RCommon.string.xlo_article_now_hidden) }
     }
 
     override fun onAuthorBlocked(account: AccountId) = launchUnit {

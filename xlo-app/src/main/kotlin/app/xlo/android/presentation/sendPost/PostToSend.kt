@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.core.app.ShareCompat
 import app.xlo.android.presentation.common.AuthorUiModel
 import app.xlo.android.presentation.common.PostUiModel
+import app.xlo.android.withoutXlo
 import java.text.DateFormat
 import java.util.Date
 import io.paritytech.polkadotapp.common.R as RCommon
@@ -22,7 +23,7 @@ fun PostToSend.toChooserIntent(context: Context): Intent {
         .setText(post.toPlainText(context))
     images.forEach(builder::addStream)
 
-    return builder.createChooserIntent()
+    return builder.createChooserIntent().withoutXlo(context)
 }
 
 private fun PostUiModel.toPlainText(context: Context): String {

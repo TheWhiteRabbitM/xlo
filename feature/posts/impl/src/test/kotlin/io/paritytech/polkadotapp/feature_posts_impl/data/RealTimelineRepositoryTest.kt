@@ -34,6 +34,7 @@ private val NOW = Instant.fromEpochSeconds(1_000)
 class RealTimelineRepositoryTest {
     private val store = FakeStatementStore()
     private val owner = FakeFeedOwner(ALICE, store).apply { account.value = null }
+    private val onNetwork = OwnFeedOnNetwork()
     private val profiles = RealProfileRepository(owner, mockk(), mockk())
     private val reactions = RealReactionRepository(owner, mockk(), mockk()) { NOW }
 
@@ -185,5 +186,5 @@ class RealTimelineRepositoryTest {
     }
 
     private fun timelineOf(vararg authors: AccountId) =
-        RealTimelineRepository(store, FeedStatementVerifier(FakeProver, TOPICS), FeedCodec(), TOPICS, profiles, reactions) { NOW }.feedsOf(authors.toSet())
+        RealTimelineRepository(store, FeedStatementVerifier(FakeProver, TOPICS), FeedCodec(), TOPICS, profiles, reactions, owner, onNetwork) { NOW }.feedsOf(authors.toSet())
 }

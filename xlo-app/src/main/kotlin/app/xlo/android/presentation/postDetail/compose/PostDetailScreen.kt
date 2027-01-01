@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.xlo.android.presentation.common.AuthorUiModel
 import app.xlo.android.presentation.common.PostUiModel
 import app.xlo.android.presentation.common.compose.EmptyTab
+import app.xlo.android.presentation.common.compose.OwnAvatar
 import app.xlo.android.presentation.common.compose.PostActions
 import app.xlo.android.presentation.common.compose.PostBody
 import app.xlo.android.presentation.common.compose.PostCallbacks
@@ -68,7 +69,7 @@ fun PostDetailScreen(contract: PostDetailContract, callbacks: PostCallbacks, onB
 }
 
 @Composable
-private fun ColumnScope.PostWithRepliesContent(me: AuthorUiModel, state: PostDetailUiState.Available, callbacks: PostCallbacks) {
+private fun ColumnScope.PostWithRepliesContent(me: AuthorUiModel?, state: PostDetailUiState.Available, callbacks: PostCallbacks) {
     val list = rememberLazyListState(initialFirstVisibleItemIndex = state.parents.size)
 
     LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), state = list) {
@@ -116,7 +117,7 @@ private fun FocusedPost(post: PostUiModel, callbacks: PostCallbacks) {
 }
 
 @Composable
-private fun ReplyBar(me: AuthorUiModel, onClick: () -> Unit) {
+private fun ReplyBar(me: AuthorUiModel?, onClick: () -> Unit) {
     HorizontalDivider(thickness = 0.5.dp, color = PolkadotTheme.colors.stroke.primary)
     Row(
         modifier = Modifier
@@ -125,7 +126,7 @@ private fun ReplyBar(me: AuthorUiModel, onClick: () -> Unit) {
             .padding(horizontal = PolkadotTheme.spacings.mediumIncreased, vertical = PolkadotTheme.spacings.medium),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PolkadotAvatar(model = me.avatar, modifier = Modifier.size(32.dp).silent())
+        OwnAvatar(me, Modifier.size(32.dp).silent())
         HorizontalSpacer { small }
         NovaText(
             text = stringResource(RCommon.string.xlo_reply_placeholder),

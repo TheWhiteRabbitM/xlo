@@ -5,7 +5,9 @@ import app.xlo.android.data.network.RealKnownPostsRepository
 import app.xlo.android.data.network.RealNotificationRepository
 import app.xlo.android.data.saylo.SayLoFeedOwner
 import app.xlo.android.data.media.RealPostMediaRepository
+import app.xlo.android.data.articles.RealArticleRepository
 import app.xlo.android.domain.AuthorDirectory
+import app.xlo.android.domain.articles.ArticleRepository
 import app.xlo.android.domain.PostMediaRepository
 import app.xlo.android.domain.KnownPostsRepository
 import app.xlo.android.domain.NotificationRepository
@@ -29,6 +31,9 @@ interface SocialModule {
 
     @Binds
     fun bindPostMediaRepository(impl: RealPostMediaRepository): PostMediaRepository
+
+    @Binds
+    fun bindArticleRepository(impl: RealArticleRepository): ArticleRepository
 
     @Binds
     fun bindFeedOwner(impl: SayLoFeedOwner): FeedOwner

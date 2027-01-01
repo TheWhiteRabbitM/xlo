@@ -68,6 +68,7 @@ class SignInWithSayLoTest {
     @Test
     fun `allowing it shows the SayLo name everywhere, and leaving takes it away`() {
         installSayLo()
+        openSignIn()
         compose.saveScreenshot("15-accedi")
 
         tapSignIn()
@@ -88,8 +89,8 @@ class SignInWithSayLoTest {
         compose.onNodeWithTag(MENU_AVATAR_TAG).performClick()
         compose.onNodeWithText("Account SayLo").performClick()
         compose.onNodeWithText("Esci").performClick()
-        compose.onNodeWithText("Un solo account per tutte le tue app").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Home").assertDoesNotExist()
+        compose.onNodeWithText("Accedi").assertIsDisplayed()
+        compose.onNodeWithText("@alice.01").assertDoesNotExist()
     }
 
     @Test
@@ -174,6 +175,10 @@ class SignInWithSayLoTest {
         val refused = gateway.publishFeed(SAYLO, byteArrayOf(1), current = null, photo = ByteArray(0)).exceptionOrNull()
         assertEquals(FeedPublishFailure.NoSpace, (refused as FeedPublishException).failure)
         assertEquals(false, FakeStatusProvider.lastRequest?.containsKey("based_on"))
+
+        FakeStatusProvider.publishError = "no_allowance"
+        val notAllowed = gateway.publishFeed(SAYLO, byteArrayOf(1), current = null, photo = ByteArray(0)).exceptionOrNull()
+        assertEquals(FeedPublishFailure.NoAllowance, (notAllowed as FeedPublishException).failure)
     }
 
     @Test
@@ -235,8 +240,14 @@ class SignInWithSayLoTest {
     }
 
     private fun tapSignIn() {
+        openSignIn()
         compose.onNodeWithText("Accedi con SayLo").performClick()
         waitForBackgroundCheck()
+    }
+
+    private fun openSignIn() {
+        if (compose.onAllNodesWithText("Accedi con SayLo").fetchSemanticsNodes().isEmpty()) compose.onNodeWithText("Accedi").performClick()
+        compose.waitForIdle()
     }
 
     private fun startedRequest(): Intent = shadowOf(compose.activity).nextStartedActivityForResult.intent

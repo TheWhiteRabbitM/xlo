@@ -16,6 +16,9 @@ import io.paritytech.polkadotapp.feature_statement_store_api.data.Statement
 import io.paritytech.polkadotapp.feature_statement_store_api.data.StatementStoreService
 import io.paritytech.polkadotapp.feature_statement_store_api.data.TopicFilter
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
@@ -56,7 +59,10 @@ class OwnFeedEditor @Inject constructor(
 ) : FeedQuestions {
     private val editLock = Mutex()
     private val accepted = ConcurrentHashMap.newKeySet<FeedQuestion>()
-    private val publishedAt = ConcurrentHashMap<AccountId, TimeMark>()
+    private val publishedAt = MutableStateFlow(emptyMap<AccountId, TimeMark>())
+
+    /** When this phone last published, for each account. */
+    val publications: StateFlow<Map<AccountId, TimeMark>> = publishedAt
 
     /** Publishes what [change] returns; null means that the feed is already as wanted. */
     suspend fun edit(change: (OwnFeed) -> FeedEdit?): Result<AccountId> {
@@ -92,7 +98,7 @@ class OwnFeedEditor @Inject constructor(
     }
 
     private fun lostPosts(author: AccountId, current: Statement?, complete: Feed): FeedQuestion? {
-        val isOnItsWay = publishedAt[author]?.let { it.elapsedNow() < ARRIVAL_TIME } == true
+        val isOnItsWay = publishedAt.value[author]?.let { it.elapsedNow() < ARRIVAL_TIME } == true
         return if (current != null || isOnItsWay || complete.posts.isEmpty()) null else FeedQuestion.Lost(author, complete.posts.size)
     }
 
@@ -112,8 +118,8 @@ class OwnFeedEditor @Inject constructor(
                 .flatMap { publishInTime(feed, replaced, photo) }
                 .onSuccess {
                     ownFeedStorage.save(author, feed, replaced)
+                    publishedAt.update { it + (author to TimeSource.Monotonic.markNow()) }
                     latestOwnFeed.update(author, fitting)
-                    publishedAt[author] = TimeSource.Monotonic.markNow()
                     accepted.clear()
                 }
         }

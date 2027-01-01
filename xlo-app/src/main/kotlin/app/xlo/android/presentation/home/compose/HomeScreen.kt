@@ -1,5 +1,6 @@
 package app.xlo.android.presentation.home.compose
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,12 +20,15 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.xlo.android.presentation.common.AuthorUiModel
 import app.xlo.android.presentation.common.PostUiModel
+import app.xlo.android.presentation.common.compose.OwnAvatar
 import app.xlo.android.presentation.common.compose.PostCallbacks
 import app.xlo.android.presentation.common.compose.PostList
 import app.xlo.android.presentation.common.compose.XloIcons
@@ -34,7 +38,6 @@ import app.xlo.android.presentation.home.ForYouContract
 import app.xlo.android.presentation.home.HomeContract
 import app.xlo.android.presentation.home.HomeUiState
 import io.paritytech.polkadotapp.common.presentation.loading.LoadingState
-import io.paritytech.polkadotapp.design.components.avatar.PolkadotAvatar
 import io.paritytech.polkadotapp.design.components.error.DefaultErrorState
 import io.paritytech.polkadotapp.design.components.icon.NovaIcon
 import io.paritytech.polkadotapp.design.components.progress.LoadingScreenState
@@ -77,17 +80,18 @@ fun HomeScreen(contract: HomeContract, forYou: ForYouContract, callbacks: PostCa
 }
 
 @Composable
-private fun HomeTopBar(me: AuthorUiModel, onOpenMenu: () -> Unit) {
+private fun HomeTopBar(me: AuthorUiModel?, onOpenMenu: () -> Unit) {
     Box(modifier = Modifier.statusBarsPadding().fillMaxWidth().height(53.dp)) {
-        PolkadotAvatar(
-            model = me.avatar,
+        OwnAvatar(
+            me = me,
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .padding(start = PolkadotTheme.spacings.mediumIncreased)
                 .size(32.dp)
                 .testTag(MENU_AVATAR_TAG)
+                .clip(PolkadotTheme.shapes.full)
+                .clickable(role = Role.Button, onClick = onOpenMenu)
                 .described(stringResource(RCommon.string.xlo_menu)),
-            onClick = onOpenMenu,
         )
         NovaIcon(
             modifier = Modifier.align(Alignment.Center).size(28.dp),
@@ -99,7 +103,7 @@ private fun HomeTopBar(me: AuthorUiModel, onOpenMenu: () -> Unit) {
 }
 
 @Composable
-private fun FollowingTab(me: AuthorUiModel, state: LoadingState<HomeUiState>, callbacks: PostCallbacks) {
+private fun FollowingTab(me: AuthorUiModel?, state: LoadingState<HomeUiState>, callbacks: PostCallbacks) {
     when (state) {
         is LoadingState.Loading -> LoadingScreenState()
         is LoadingState.Error -> DefaultErrorState(stringResource(RCommon.string.xlo_posts_error))
@@ -108,7 +112,7 @@ private fun FollowingTab(me: AuthorUiModel, state: LoadingState<HomeUiState>, ca
 }
 
 @Composable
-private fun FollowedPosts(me: AuthorUiModel, posts: ImmutableList<PostUiModel>, callbacks: PostCallbacks) {
+private fun FollowedPosts(me: AuthorUiModel?, posts: ImmutableList<PostUiModel>, callbacks: PostCallbacks) {
     val list = rememberLazyListState()
     val newest = posts.firstOrNull()
     var lastNewest by rememberSaveable { mutableStateOf(newest?.ref?.id?.value) }
@@ -117,7 +121,7 @@ private fun FollowedPosts(me: AuthorUiModel, posts: ImmutableList<PostUiModel>, 
     LaunchedEffect(newest?.ref) {
         val isNew = newest != null && newest.ref.id.value != lastNewest
         lastNewest = newest?.ref?.id?.value
-        if (isNew && newest?.author?.account == me.account && newest.reason == null) list.scrollToItem(0)
+        if (isNew && me != null && newest?.author?.account == me.account && newest.reason == null) list.scrollToItem(0)
     }
 
     PostList(Modifier.testTag(HOME_LIST_TAG), list, posts, stringResource(RCommon.string.xlo_following_empty), callbacks)

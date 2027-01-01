@@ -10,10 +10,12 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -27,6 +29,7 @@ import app.xlo.android.data.alerts.AlertsWorker
 import dagger.hilt.android.EntryPointAccessors
 import io.novasama.substrate_sdk_android.encrypt.Sr25519
 import app.xlo.android.presentation.home.compose.FOR_YOU_LIST_TAG
+import app.xlo.android.presentation.home.compose.MENU_AVATAR_TAG
 import io.paritytech.polkadotapp.common.data.app.AppLifecycleState
 import io.paritytech.polkadotapp.common.domain.model.hexToDataByteArray
 import kotlinx.coroutines.CoroutineScope
@@ -49,6 +52,9 @@ import java.io.File
 import java.time.Duration
 
 private const val FOLLOWING_EMPTY = "Cerca qualcuno per nome utente e seguilo: qui vedrai i suoi post."
+// Published by the author of XLo.
+private const val SAYLO_ARTICLE = "bafk2bzaced7unnsodyosoe3gd3xqavewqtv4nh3va366qfbgeq73vyhdy6oxo"
+private const val ONLINE_UNTIL = "Online fino al"
 private const val LIVE_TIMEOUT_MS = 120_000L
 
 /** The app as it is installed, with none of the fakes of the other tests. It never publishes. */
@@ -62,27 +68,27 @@ class RealAppTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Test
-    fun `the installed app starts on the sign-in screen`() {
+    fun `the installed app opens without an account`() {
         ActivityScenario.launch(XloActivity::class.java).use {
-            compose.onNodeWithText("Un solo account per tutte le tue app").assertIsDisplayed()
+            compose.onNodeWithText("Leggere è libero. Per scrivere serve un nome utente.").assertIsDisplayed()
         }
     }
 
-    /** Reads the real network, so it runs only on request, with XLO_LIVE=1. */
+    /** Reads the real network, so it runs only on request, with XLO_LIVE=1. With XLO_LIVE_GUEST=1 nobody is signed in. */
     @Test
-    fun `posts and usernames come from the real network`() {
+    fun `articles, posts and usernames come from the real network`() {
         assumeTrue(System.getenv("XLO_LIVE") == "1")
-        val certificate = requireNotNull(javaClass.getResourceAsStream("/saylo-debug.cer")).readBytes()
-        installApp(context, "app.saylo.android.debug", certificate, canConnect = false)
-        context.getSharedPreferences("polkadot_prefs_v2", Context.MODE_PRIVATE).edit()
-            .putString("saylo_username", "nobody")
-            .putString("saylo_account_id", demoAccount("nobody").toString())
-            .commit()
-
+        val isGuest = System.getenv("XLO_LIVE_GUEST") == "1"
+        if (!isGuest) signInAsNobody()
         // Android starts the providers of the manifest before the app, Robolectric does not start this one.
         Robolectric.setupContentProvider(InitializationProvider::class.java)
 
-        ActivityScenario.launch(XloActivity::class.java).use {
+        ActivityScenario.launch(XloActivity::class.java).use { scenario ->
+            readArticles(goBack = {
+                scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+                compose.waitForIdle()
+            })
+
             val usernames = File(context.filesDir, "confirmed_usernames.txt")
 
             val openedAt = System.currentTimeMillis()
@@ -113,9 +119,50 @@ class RealAppTest {
 
             println("LIVE usernames=${usernames.readLines().size}")
             assertTrue(usernames.readLines().size > 100)
+
+            val people = File(context.filesDir, "confirmed_people_usernames.txt")
+            waitFor("the usernames of the People chain") { people.exists() }
+            println("LIVE usernames only on the People chain=${people.readLines().filter { it.isNotBlank() }.size}")
         }
 
-        lookForNewsWhileClosed()
+        if (!isGuest) lookForNewsWhileClosed()
+    }
+
+    /** The signatures are not checked here, see [TrustingSignatures]: this is about finding and reading the files. */
+    private fun readArticles(goBack: () -> Unit) {
+        compose.onNodeWithTag(MENU_AVATAR_TAG).performClick()
+        val startedAt = System.currentTimeMillis()
+        compose.onNodeWithText("Articoli").performClick()
+        waitFor("an article") { compose.onAllNodesWithText(ONLINE_UNTIL, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        println("LIVE first article after ${System.currentTimeMillis() - startedAt} ms")
+        waitFor("the end of the list") { compose.onAllNodesWithText("Cerco gli articoli…").fetchSemanticsNodes().isEmpty() }
+        val rows = compose.onAllNodes(hasText(ONLINE_UNTIL, substring = true) and hasClickAction())
+        println("LIVE list after ${System.currentTimeMillis() - startedAt} ms")
+        rows.fetchSemanticsNodes().forEach { row -> println("LIVE article ${row.config.getOrElse(SemanticsProperties.Text) { emptyList() }.map { it.text }}") }
+
+        rows[0].performClick()
+        waitFor("the text of an article") { compose.onAllNodesWithText("Firmato da questo account, non modificato").fetchSemanticsNodes().isNotEmpty() }
+        waitFor("its expiry") { hasExpiry() }
+        goBack()
+
+        compose.onNode(hasSetTextAction()).performTextInput("https://publishing.dot.li/#$SAYLO_ARTICLE")
+        compose.onNodeWithText("Apri").performClick()
+        waitFor("the article about SayLo") { compose.onAllNodesWithText("SayLo, a private messenger on Polkadot").fetchSemanticsNodes().isNotEmpty() }
+        waitFor("its expiry, too") { hasExpiry() }
+        println("LIVE " + compose.onAllNodesWithText(ONLINE_UNTIL, substring = true).fetchSemanticsNodes().map { node -> node.config[SemanticsProperties.Text].map { it.text } })
+        goBack()
+        goBack()
+    }
+
+    private fun hasExpiry() = compose.onAllNodesWithText(ONLINE_UNTIL, substring = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun signInAsNobody() {
+        val certificate = requireNotNull(javaClass.getResourceAsStream("/saylo-debug.cer")).readBytes()
+        installApp(context, "app.saylo.android.debug", certificate, canConnect = false)
+        context.getSharedPreferences("polkadot_prefs_v2", Context.MODE_PRIVATE).edit()
+            .putString("saylo_username", "nobody")
+            .putString("saylo_account_id", demoAccount("nobody").toString())
+            .commit()
     }
 
     /** A word that somebody the user does not follow wrote in a post, null if the posts on the screen have none. */

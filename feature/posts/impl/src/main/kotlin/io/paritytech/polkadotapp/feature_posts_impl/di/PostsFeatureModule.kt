@@ -11,6 +11,7 @@ import io.paritytech.polkadotapp.feature_posts_api.domain.OwnMediaRepository
 import io.paritytech.polkadotapp.feature_posts_api.domain.PostPublisher
 import io.paritytech.polkadotapp.feature_posts_api.domain.ProfileRepository
 import io.paritytech.polkadotapp.feature_posts_api.domain.ReactionRepository
+import io.paritytech.polkadotapp.feature_posts_api.domain.SavedPostsRepository
 import io.paritytech.polkadotapp.feature_posts_api.domain.TimelineRepository
 import io.paritytech.polkadotapp.feature_posts_impl.data.OwnFeedEditor
 import io.paritytech.polkadotapp.feature_posts_impl.data.RealBookmarkRepository
@@ -19,6 +20,7 @@ import io.paritytech.polkadotapp.feature_posts_impl.data.RealOwnMediaRepository
 import io.paritytech.polkadotapp.feature_posts_impl.data.RealPostPublisher
 import io.paritytech.polkadotapp.feature_posts_impl.data.RealProfileRepository
 import io.paritytech.polkadotapp.feature_posts_impl.data.RealReactionRepository
+import io.paritytech.polkadotapp.feature_posts_impl.data.RealSavedPostsRepository
 import io.paritytech.polkadotapp.feature_posts_impl.data.RealTimelineRepository
 
 @Module
@@ -38,6 +40,9 @@ interface PostsFeatureModule {
 
     @Binds
     fun bindReactionRepository(impl: RealReactionRepository): ReactionRepository
+
+    @Binds
+    fun bindSavedPostsRepository(impl: RealSavedPostsRepository): SavedPostsRepository
 
     @Binds
     fun bindTimelineRepository(impl: RealTimelineRepository): TimelineRepository

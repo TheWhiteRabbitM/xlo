@@ -1,16 +1,19 @@
 # XLo
 
-Public posts on the Polkadot network, for Android 10 or later. You sign in with [SayLo](https://github.com/TheWhiteRabbitM/saylo), and there is no server of ours in between.
+Public posts on the Polkadot network, for Android 10 or later. Anyone can read. To post you sign in with [SayLo](https://github.com/TheWhiteRabbitM/saylo), and there is no server of ours in between.
 
 > [!WARNING]
-> Version 0.1.0-beta.2 is a test version. It has been used on very few phones and has not been audited. It uses the real Polkadot network, and everything you post is public.
+> Version 0.1.0-beta.3 is a test version. It has been used on very few phones and has not been audited. It uses the real Polkadot network, and everything you post is public.
 
 XLo is an independent project, free and open source. It is a modified version of SayLo, which is a modified version of [polkadot-android-community](https://github.com/paritytech/polkadot-android-community), the open source code of the Polkadot app published by Parity. The XLo changes were made from December 2026 onwards. Parity, the Web3 Foundation and the Polkadot Community Foundation did not make, review or endorse it. It is not connected with X Corp.
 
 ## What it does
 
+- Read posts, profiles and articles without an account
 - Posts up to 1,024 characters, threads, replies, photos and GIFs
 - Like, share and quote
+- Articles that people publish on the Polkadot network: read them, share them in a post or send the link to another app. XLo says when it can't verify who wrote one
+- Start a post from a text or a link that another app shares
 - **For you**, with posts from people you don't follow. Your phone works out the order and usually says why a post is there. You can turn the tab off
 - **Following**, newest first
 - Search for people by username, and for words and hashtags in the posts online now
@@ -24,15 +27,16 @@ XLo is an independent project, free and open source. It is a modified version of
 
 ## Before you install
 
-- **You need [SayLo 0.1.0-beta.10](https://github.com/TheWhiteRabbitM/saylo/releases) or newer**, with an account that has a username. SayLo can't register new usernames yet: its page explains how to get one.
+- **Reading needs only XLo.** To post, like or share you need [SayLo 0.1.0-beta.10](https://github.com/TheWhiteRabbitM/saylo/releases) or newer, with an account that has a username. SayLo can't register new usernames yet: its page explains how to get one.
 - **SayLo holds the keys.** XLo learns your username and your public account, and SayLo asks you before it lets XLo publish.
 - **Posts are public.** Anyone can read and copy them, without XLo too.
 
 ## What to expect
 
 - **It's quiet.** Few people post for now, and nothing is made up to fill the screen.
-- **It isn't an archive.** Your latest posts stay online, 20 at most. Older ones drop out. Your posts share a small space with your SayLo messages, and new messages can push them off the network until you publish again.
-- **Photos last about two weeks** on the network.
+- **It isn't an archive.** Your latest posts stay online, 20 at most. Older ones drop out. Your posts share a small space with your SayLo messages, and new messages can push them off the network until you publish again. When that happens XLo still shows them to you, marked as not online, with a button to publish them again.
+- **Photos last two to four weeks** on the network. XLo warns you when yours are about to go.
+- **The first start can be slow.** XLo loads the list of usernames before it shows everybody's posts. On a slow connection that can take a minute or more.
 - **Counts are what your phone can see now**, not totals. There are no follower numbers and no views, because the network doesn't have them.
 - **Alerts can be late.** No server can wake your phone, so XLo checks about every 15 minutes on Wi-Fi and every hour on mobile data. Android can delay that.
 - **Reading everybody costs data.** Each time it connects, XLo sends about 270 KB to ask for everybody's posts.

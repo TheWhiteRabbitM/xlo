@@ -18,6 +18,9 @@ interface PostMediaRepository {
     /** The network keeps the files for about two weeks: later only the phones that have a copy can show them. */
     suspend fun fileOf(hash: DataByteArray): Result<File>
 
+    /** Like [fileOf], for the pictures of the articles, which can be larger. */
+    suspend fun articlePictureOf(hash: DataByteArray): Result<File>
+
     /** True for a file that can be opened without asking the network. */
     suspend fun isOnPhone(hash: DataByteArray): Boolean
 

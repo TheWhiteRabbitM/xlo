@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,9 +33,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.xlo.android.domain.TextLink
+import app.xlo.android.domain.articles.firstArticleLink
+import app.xlo.android.domain.articles.withoutFinal
+import app.xlo.android.presentation.articles.ArticleCardsContract
+import app.xlo.android.presentation.articles.compose.ArticleCard
 import app.xlo.android.presentation.common.PostReasonUiModel
 import app.xlo.android.presentation.common.PostUiModel
+import app.xlo.android.presentation.photoExpiry.PhotoExpiryContract
+import app.xlo.android.presentation.photoExpiry.compose.PhotoExpiryWarning
+import app.xlo.android.presentation.savedPosts.compose.SavedPostNotice
+import app.xlo.android.presentation.savedPosts.SavedPostsContract
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.design.components.avatar.PolkadotAvatar
 import io.paritytech.polkadotapp.design.components.icon.NovaIcon
@@ -65,6 +77,9 @@ class PostCallbacks(
     val onMenu: (PostUiModel) -> Unit,
     val onMediaClick: (ImmutableList<PostMedia>, Int) -> Unit,
     val onLinkClick: (TextLink) -> Unit,
+    val articles: ArticleCardsContract,
+    val photoExpiry: PhotoExpiryContract,
+    val savedPosts: SavedPostsContract,
 )
 
 @Composable
@@ -113,9 +128,24 @@ fun Modifier.threadLine(avatarSize: Dp, color: Color): Modifier = drawBehind {
 
 @Composable
 fun PostBody(post: PostUiModel, style: TextStyle, callbacks: PostCallbacks) {
-    if (post.text.isNotEmpty()) PostText(post.text, style, callbacks.onLinkClick)
+    val link = remember(post.text) { post.text.firstArticleLink() }
+    val cards by callbacks.articles.cards.collectAsStateWithLifecycle()
+    val card = link?.let { cards[it.id] }
+    val photosLeaving by callbacks.photoExpiry.warnings.collectAsStateWithLifecycle()
+    val savedPosts by callbacks.savedPosts.state.collectAsStateWithLifecycle()
+    val text = if (link != null && card != null) post.text.withoutFinal(link) else post.text
+
+    if (link != null) {
+        LaunchedEffect(link.id, post.isMediaCovered) { callbacks.articles.onLinkShown(link.id, isDownloadAllowed = !post.isMediaCovered) }
+    }
+    if (text.isNotEmpty()) PostText(text, style, callbacks.onLinkClick)
     PostMediaOrCover(post.ref, post.media, post.isMediaCovered, callbacks.onMediaClick)
+    photosLeaving[post.ref]?.let { PhotoExpiryWarning(it) }
+    if (link != null && card != null) {
+        ArticleCard(card, post.isMediaCovered, onClick = { callbacks.onLinkClick(TextLink.Web(link.range, link.id.link)) })
+    }
     if (post.quote != null) QuotedPost(Modifier.clickable { callbacks.onOpen(post.quote.ref) }, post.quote, callbacks.onMediaClick)
+    if (post.ref in savedPosts.posts) SavedPostNotice(savedPosts, callbacks.savedPosts::onPublishAgainClicked)
 }
 
 @Composable

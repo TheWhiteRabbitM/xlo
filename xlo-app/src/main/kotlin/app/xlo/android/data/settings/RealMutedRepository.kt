@@ -50,4 +50,5 @@ private fun <T> AccountStorageFactory.setStorage(key: String, write: (T) -> Stri
         toString = { values -> values.joinToString(LINE, transform = write) },
         fromString = { raw -> raw.split(LINE).filter { it.isNotBlank() }.map(read).toSet() },
     ),
+    merge = { own, guest -> own + guest },
 )

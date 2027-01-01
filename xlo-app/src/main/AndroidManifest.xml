@@ -33,6 +33,21 @@
             </intent-filter>
         </activity>
 
+        <!-- A text or a link that another app shares becomes the beginning of a post. -->
+        <activity
+            android:name=".ShareActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <!-- The photos of a post that the user sends to another app. -->
         <provider
             android:name="androidx.core.content.FileProvider"

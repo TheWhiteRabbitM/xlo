@@ -22,7 +22,7 @@ import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 import io.paritytech.polkadotapp.common.R as RCommon
 
 @Composable
-fun XloTopBar(title: String, onBack: () -> Unit) {
+fun XloTopBar(title: String, onBack: () -> Unit, action: @Composable () -> Unit = {}) {
     Row(
         modifier = Modifier.statusBarsPadding().fillMaxWidth().height(53.dp).padding(horizontal = PolkadotTheme.spacings.tiny),
         verticalAlignment = Alignment.CenterVertically,
@@ -35,6 +35,7 @@ fun XloTopBar(title: String, onBack: () -> Unit) {
             )
         }
         HorizontalSpacer { medium }
-        NovaText(text = title, style = PolkadotTheme.typography.title.large.copy(fontWeight = FontWeight.Bold))
+        NovaText(modifier = Modifier.weight(1f), text = title, style = PolkadotTheme.typography.title.large.copy(fontWeight = FontWeight.Bold))
+        action()
     }
 }

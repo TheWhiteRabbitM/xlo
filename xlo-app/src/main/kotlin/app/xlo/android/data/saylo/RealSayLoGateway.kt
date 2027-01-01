@@ -92,6 +92,7 @@ class RealSayLoGateway @Inject constructor(
         "locked" -> FeedPublishFailure.Locked
         "conflict" -> FeedPublishFailure.Conflict
         "no_space" -> FeedPublishFailure.NoSpace
+        "no_allowance" -> FeedPublishFailure.NoAllowance
         "too_often" -> FeedPublishFailure.TooOften
         "offline" -> FeedPublishFailure.Offline
         else -> FeedPublishFailure.Unknown

@@ -16,5 +16,6 @@ fun AccountStorageFactory.followStorage(): AccountStorage<Set<AccountId>> {
             toString = { accounts -> accounts.joinToString(SEPARATOR) { it.value.toHexString(withPrefix = true) } },
             fromString = { raw -> raw.split(SEPARATOR).filter { it.isNotBlank() }.map { it.hexToDataByteArray() }.toSet() },
         ),
+        merge = { own, guest -> own + guest },
     )
 }

@@ -1,6 +1,6 @@
 # Terms of use
 
-*For XLo 0.1.0-beta.2. Last changed on 31 December 2026.*
+*For XLo 0.1.0-beta.3. Last changed on 31 December 2026.*
 
 XLo is free and open source software (FOSS) under the [GNU General Public License v3.0](./LICENSE). You may use, study, share and change it under that licence, which always comes first if something here seems to disagree with it.
 

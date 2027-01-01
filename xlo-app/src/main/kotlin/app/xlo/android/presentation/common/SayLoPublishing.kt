@@ -157,6 +157,7 @@ private fun publishErrorMessage(error: Throwable): Int = when ((error as? FeedPu
     FeedPublishFailure.Locked -> RCommon.string.xlo_publish_locked
     FeedPublishFailure.Conflict -> RCommon.string.xlo_publish_conflict
     FeedPublishFailure.NoSpace -> RCommon.string.xlo_publish_no_space
+    FeedPublishFailure.NoAllowance -> RCommon.string.xlo_publish_no_allowance
     FeedPublishFailure.TooOften -> RCommon.string.xlo_publish_too_often
     FeedPublishFailure.Offline -> RCommon.string.xlo_publish_offline
     FeedPublishFailure.Unsupported -> RCommon.string.xlo_publish_unsupported

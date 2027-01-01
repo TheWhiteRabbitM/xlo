@@ -42,6 +42,7 @@ fun AccountStorageFactory.bookmarkStorage(): AccountStorage<List<PublicPost>> {
         key = KEY,
         empty = emptyList(),
         serializer = PreferencesSingleValueSerializer.from(toString = ::encode, fromString = ::decode),
+        merge = { own, guest -> (guest + own).distinctBy { it.ref } },
     )
 }
 

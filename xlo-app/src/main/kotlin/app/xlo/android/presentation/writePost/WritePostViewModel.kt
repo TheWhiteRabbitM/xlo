@@ -49,8 +49,8 @@ import timber.log.Timber
 import kotlin.time.Duration.Companion.milliseconds
 import io.paritytech.polkadotapp.common.R as RCommon
 
-private val EMPTY_DRAFT = WritePostUiState(
-    posts = persistentListOf(emptyPost(key = 0)),
+private fun draftWith(text: String) = WritePostUiState(
+    posts = persistentListOf(ThreadPostUiState(key = 0, text, media = persistentListOf())),
     focused = 0,
     acceptsMedia = true,
     isPreparingMedia = false,
@@ -74,10 +74,11 @@ class WritePostViewModel @AssistedInject constructor(
     override val publishing: SayLoPublishing,
 ) : BaseViewModel(), WritePostContract {
 
+    private val newDraft = draftWith(text = target.sharedText.orEmpty())
     private val publishedEvents = OneShotEventChannel<Unit>()
     private var isVisible = false
 
-    override val me: StateFlow<AuthorUiModel> = postUiMapper.me(this)
+    override val me: StateFlow<AuthorUiModel?> = postUiMapper.me(this)
 
     override val replyToHandle: String? = target.replyTo?.let { postUiMapper.toAuthor(it.author).handle }
 
@@ -111,6 +112,8 @@ class WritePostViewModel @AssistedInject constructor(
         this.isVisible = isVisible
         if (!isVisible) launchUnit { saveDraft() }
         if (isVisible) {
+            // This model outlives the screen: what is shared again starts with its text again.
+            state.update { draft -> if (draft.posts.none { it.hasContent }) newDraft.copy(acceptsMedia = draft.acceptsMedia) else draft }
             launchUnit {
                 val acceptsMedia = mediaRepository.canUpload()
                 state.update { it.copy(acceptsMedia = acceptsMedia) }
@@ -172,7 +175,7 @@ class WritePostViewModel @AssistedInject constructor(
         launchUnit {
             publishing.run { upload(thread.flatMap { it.media }).flatMap { publish(thread) } }
                 .onSuccess {
-                    state.update { EMPTY_DRAFT.copy(acceptsMedia = it.acceptsMedia) }
+                    state.update { newDraft.copy(acceptsMedia = it.acceptsMedia) }
                     saveDraft()
                     if (isVisible) publishedEvents.send(Unit)
                 }
@@ -193,11 +196,12 @@ class WritePostViewModel @AssistedInject constructor(
 
     private fun savedDraft(): WritePostUiState {
         val posts = draftRepository.draftOf(account, target).mapIndexed { index, post -> ThreadPostUiState(key = index, post.text, post.media.toImmutableList()) }
-        return if (posts.isEmpty()) EMPTY_DRAFT else EMPTY_DRAFT.copy(posts = posts.toImmutableList())
+        return if (posts.isEmpty()) newDraft else newDraft.copy(posts = posts.toImmutableList())
     }
 
     private suspend fun saveDraft() {
-        val posts = state.value.posts.filter { it.hasContent }.map { DraftPost(it.text, it.media) }
+        val written = state.value.posts.takeIf { it != newDraft.posts }.orEmpty()
+        val posts = written.filter { it.hasContent }.map { DraftPost(it.text, it.media) }
         draftRepository.save(account, target, posts).logFailure("Failed to save the draft")
     }
 

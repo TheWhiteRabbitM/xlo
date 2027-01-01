@@ -23,6 +23,8 @@ import io.paritytech.polkadotapp.feature_posts_api.domain.OwnMediaRepository
 import io.paritytech.polkadotapp.feature_posts_api.domain.PostPublisher
 import io.paritytech.polkadotapp.feature_posts_api.domain.ProfileRepository
 import io.paritytech.polkadotapp.feature_posts_api.domain.ReactionRepository
+import io.paritytech.polkadotapp.feature_posts_api.domain.SavedPosts
+import io.paritytech.polkadotapp.feature_posts_api.domain.SavedPostsRepository
 import io.paritytech.polkadotapp.feature_posts_api.domain.TimelineRepository
 import io.paritytech.polkadotapp.feature_posts_api.domain.model.PostDraft
 import io.paritytech.polkadotapp.feature_posts_api.domain.model.PostMedia
@@ -68,7 +70,7 @@ private val ENGLISH = mapOf(
 class DemoSocialNetwork @Inject constructor(
     private val currentTimeContext: CurrentTimeContext,
     private val sayLoAccounts: SayLoAccountRepository,
-) : PostPublisher, ProfileRepository, TimelineRepository, ReactionRepository, FollowRepository, BookmarkRepository, AuthorDirectory, FeedQuestions, OwnMediaRepository {
+) : PostPublisher, ProfileRepository, TimelineRepository, ReactionRepository, FollowRepository, BookmarkRepository, AuthorDirectory, FeedQuestions, OwnMediaRepository, SavedPostsRepository {
     /** What the next publication asks the user first. */
     var nextQuestion: FeedQuestion? = null
     val answers = mutableListOf<Boolean>()
@@ -90,6 +92,7 @@ class DemoSocialNetwork @Inject constructor(
     override val profiles = MutableStateFlow(emptyMap<AccountId, PublicProfile>())
 
     private val follows = MutableStateFlow(setOf(demoAccount("Ada"), demoAccount("Bruno")))
+    private val saved = MutableStateFlow(SavedPosts.NONE)
     private val bookmarked = MutableStateFlow(emptyList<PublicPost>())
 
     private val adaHello = demoPost("Ada", 4 * MINUTE, "Buongiorno! Primo post di prova su XLo ☀️")
@@ -205,6 +208,20 @@ class DemoSocialNetwork @Inject constructor(
         return Result.success(Unit)
     }
 
+    override fun savedPosts(): Flow<SavedPosts> = saved
+
+    override suspend fun publishAgain(): Result<Unit> = unlessFailing {
+        posts.update { it + saved.value.posts }
+        saved.value = SavedPosts.NONE
+    }
+
+    /** As if the network had dropped what the user published. */
+    fun loseOwnPosts() {
+        val (own, others) = posts.value.partition { it.author == me.value }
+        posts.value = others
+        saved.value = SavedPosts(own, areArriving = false)
+    }
+
     override fun mediaOf(account: AccountId): Set<DataByteArray> = emptySet()
 
     override suspend fun save(changes: ProfileChanges): Result<Unit> = unlessFailing {
@@ -234,6 +251,12 @@ class DemoSocialNetwork @Inject constructor(
 
         return post.ref
     }
+
+    fun addOldPost(author: String, text: String, daysAgo: Int, vararg media: PostMedia) = posts.update {
+        it + PublicPost(newId(), demoAccount(author), text, nowSeconds() - daysAgo * 24 * HOUR, replyTo = null, quote = null, media.toList())
+    }
+
+    fun addShare(author: String, post: PostRef) = reactions.update { it + PostReaction(PostReactionKind.Share, demoAccount(author), post, nowSeconds()) }
 
     fun setName(username: String, name: String) = profiles.update {
         it + (demoAccount(username) to PublicProfile(name, bio = "", avatar = null, cover = 0, coverPhoto = null))

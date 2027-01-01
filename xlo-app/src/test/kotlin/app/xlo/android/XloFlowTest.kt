@@ -47,7 +47,6 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -122,7 +121,7 @@ import java.io.File
 import java.time.Duration
 import javax.inject.Inject
 
-private val NEW_POST = WritePostTarget(replyTo = null, quote = null)
+private val NEW_POST = WritePostTarget(replyTo = null, quote = null, sharedText = null)
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -975,6 +974,26 @@ class XloFlowTest {
     }
 
     @Test
+    fun `posts that the network lost stay on the phone and can go back online`() {
+        writeAndPublish("Questo si perde")
+        waitForPost("Questo si perde")
+        network.loseOwnPosts()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Non è online: lo vedi solo tu, su questo telefono.").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Questo si perde").assertIsDisplayed()
+        screenshot("76-post-non-online")
+
+        network.nextFailure = FeedPublishFailure.NoSpace
+        compose.onAllNodesWithText("Pubblica di nuovo")[0].performClick()
+        waitForPost("Ancora non online")
+        screenshot("77-ancora-non-online")
+        compose.onNodeWithText("OK").performClick()
+
+        compose.onAllNodesWithText("Pubblica di nuovo")[0].performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Pubblica di nuovo").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("Questo si perde").assertIsDisplayed()
+    }
+
+    @Test
     fun `a change that removes old posts can be refused`() {
         network.nextQuestion = FeedQuestion.Leaving(demoAccount("Tu"), posts = 1)
         compose.onAllNodesWithContentDescription("Mi piace")[0].performClick()
@@ -1141,12 +1160,6 @@ class XloFlowTest {
         val context = PostUiContext(PublicFeeds(quotes, listOf(share)), bookmarked = emptySet(), Muted(emptySet(), emptySet()), downloaded = emptySet(), me = null)
 
         assertEquals(2, context.shareCount(post))
-    }
-
-    // Android remembers the folder as long as the process lives, but each test has its own.
-    private fun forgetSharedFolder() {
-        val folders = FileProvider::class.java.getDeclaredField("sCache").apply { isAccessible = true }.get(null) as MutableMap<*, *>
-        folders.clear()
     }
 
     private fun publishWithPhoto(text: String): PostRef = runBlocking {

@@ -28,7 +28,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
@@ -174,10 +173,10 @@ class PostUiMapper @Inject constructor(
         return entries.map { toUiModel(it.post, context, it.reason).copy(hasThread = it.post.ref in continued) }.toImmutableList()
     }
 
-    /** To be used only while somebody is signed in; it keeps the last account after a sign-out. */
-    fun me(scope: CoroutineScope): StateFlow<AuthorUiModel> {
-        return combine(authorDirectory.me.filterNotNull(), authorDirectory.profileChanges()) { me, _ -> toAuthor(me) }
-            .stateIn(scope, SharingStarted.Eagerly, toAuthor(requireNotNull(authorDirectory.me.value) { "Nobody is signed in" }))
+    /** Null while nobody is signed in. */
+    fun me(scope: CoroutineScope): StateFlow<AuthorUiModel?> {
+        return combine(authorDirectory.me, authorDirectory.profileChanges()) { me, _ -> me?.let(::toAuthor) }
+            .stateIn(scope, SharingStarted.Eagerly, authorDirectory.me.value?.let(::toAuthor))
     }
 
     fun toAuthor(account: AccountId): AuthorUiModel {

@@ -28,7 +28,7 @@ class HomeViewModel @Inject constructor(
     postUiMapper: PostUiMapper,
     private val homeTabsRepository: HomeTabsRepository,
 ) : BaseViewModel(), HomeContract {
-    override val me: StateFlow<AuthorUiModel> = postUiMapper.me(this)
+    override val me: StateFlow<AuthorUiModel?> = postUiMapper.me(this)
 
     override val tabs: StateFlow<HomeTabs?> = homeTabsRepository.tabs().stateIn(this, SharingStarted.Eagerly, null)
 

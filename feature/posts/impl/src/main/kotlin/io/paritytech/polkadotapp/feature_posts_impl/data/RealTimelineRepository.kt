@@ -2,6 +2,7 @@ package io.paritytech.polkadotapp.feature_posts_impl.data
 
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.domain.model.CurrentTimeContext
+import io.paritytech.polkadotapp.feature_posts_api.domain.FeedOwner
 import io.paritytech.polkadotapp.feature_posts_api.domain.FeedTopics
 import io.paritytech.polkadotapp.feature_posts_api.domain.TimelineRepository
 import io.paritytech.polkadotapp.feature_posts_api.domain.model.PublicFeeds
@@ -52,6 +53,8 @@ class RealTimelineRepository @Inject constructor(
     private val feedTopics: FeedTopics,
     private val profileRepository: RealProfileRepository,
     private val reactionRepository: RealReactionRepository,
+    private val feedOwner: FeedOwner,
+    private val ownFeedOnNetwork: OwnFeedOnNetwork,
     private val currentTimeContext: CurrentTimeContext,
 ) : TimelineRepository {
     private val knownFeeds = ConcurrentHashMap<AccountId, KnownFeed>()
@@ -68,9 +71,9 @@ class RealTimelineRepository @Inject constructor(
 
     // Nothing is shown before every group has answered, or posts would jump around while they arrive.
     private fun observe(authors: Set<AccountId>): Flow<Result<PublicFeeds>> = flow {
-        val groups = authors.map(feedTopics::feedTopic).chunked(MAX_TOPICS)
-        val pages = groups.mapIndexed { group, topics ->
-            statementStoreService.subscribeStatements(TopicFilter.MatchAny(topics)).map { FeedEvent.Page(group, it) }
+        val groups = authors.chunked(MAX_TOPICS)
+        val pages = groups.mapIndexed { group, members ->
+            statementStoreService.subscribeStatements(TopicFilter.MatchAny(members.map(feedTopics::feedTopic))).map { FeedEvent.Page(group, it) }
         }
         val timeout = flow {
             delay(ANSWER_TIMEOUT)
@@ -80,6 +83,7 @@ class RealTimelineRepository @Inject constructor(
         val answered = mutableSetOf<Int>()
         var lastError: Throwable = IllegalStateException("The network did not answer")
         var isTimeUp = false
+        var ownFeed: Statement? = null
 
         merge(timeout, *pages.toTypedArray()).collect { event ->
             val wasReady = isTimeUp || answered.size == groups.size
@@ -88,7 +92,15 @@ class RealTimelineRepository @Inject constructor(
                 FeedEvent.TimeIsUp -> isTimeUp = true
                 is FeedEvent.Page -> {
                     event.content
-                        .onSuccess { page -> page.statements.forEach { putIfNewer(it, authors) } }
+                        .onSuccess { page ->
+                            val me = feedOwner.account.value
+                            val own = page.statements.filter { statement -> putIfNewer(statement, authors).let { it != null && it == me } }
+                            ownFeed = (own + listOfNotNull(ownFeed)).maxByOrNull { it.body.expiry }
+                            // The feed kept from an earlier answer does not count: the network may have dropped it since.
+                            if (me != null && me in groups[event.group] && (page.isComplete || ownFeed != null)) {
+                                ownFeedOnNetwork.update(OwnFeedAnswer(me, ownFeed?.body?.data))
+                            }
+                        }
                         .onFailure { lastError = it }
                     if (event.content.fold(onSuccess = { it.isComplete }, onFailure = { true })) answered += event.group
                 }
@@ -106,9 +118,10 @@ class RealTimelineRepository @Inject constructor(
         }
     }
 
-    private suspend fun putIfNewer(statement: Statement, authors: Set<AccountId>) {
-        if (statement.body.data.size > MAX_FEED_BYTES) return
-        val author = feedStatementVerifier.authorOf(statement)?.takeIf { it in authors } ?: return
+    /** The author of [statement], null if it is not a feed of one of the [authors]. */
+    private suspend fun putIfNewer(statement: Statement, authors: Set<AccountId>): AccountId? {
+        if (statement.body.data.size > MAX_FEED_BYTES) return null
+        val author = feedStatementVerifier.authorOf(statement)?.takeIf { it in authors } ?: return null
         val expiry = statement.body.expiry
         val known = knownFeeds[author]
 
@@ -121,6 +134,8 @@ class RealTimelineRepository @Inject constructor(
                 reactionRepository.onFeedRead(author, feed)
             }
         }
+
+        return author
     }
 
     @OptIn(ExperimentalTime::class)

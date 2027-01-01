@@ -42,6 +42,7 @@ fun HomeDrawer(
     gesturesEnabled: Boolean,
     onOpenProfile: () -> Unit,
     onOpenBookmarks: () -> Unit,
+    onOpenArticles: () -> Unit,
     onOpenContent: () -> Unit,
     onOpenLanguage: () -> Unit,
     onOpenPcs: () -> Unit,
@@ -67,6 +68,10 @@ fun HomeDrawer(
                 onOpenBookmarks = {
                     close()
                     onOpenBookmarks()
+                },
+                onOpenArticles = {
+                    close()
+                    onOpenArticles()
                 },
                 onOpenContent = {
                     close()
@@ -94,10 +99,11 @@ fun HomeDrawer(
 
 @Composable
 private fun HomeDrawerSheet(
-    me: AuthorUiModel,
+    me: AuthorUiModel?,
     followingCount: Int,
     onOpenProfile: () -> Unit,
     onOpenBookmarks: () -> Unit,
+    onOpenArticles: () -> Unit,
     onOpenContent: () -> Unit,
     onOpenLanguage: () -> Unit,
     onOpenPcs: () -> Unit,
@@ -105,18 +111,23 @@ private fun HomeDrawerSheet(
 ) {
     ModalDrawerSheet(drawerContainerColor = PolkadotTheme.colors.bg.surface.main) {
         Column(modifier = Modifier.padding(PolkadotTheme.spacings.large)) {
-            PolkadotAvatar(model = me.avatar, modifier = Modifier.size(40.dp).described(stringResource(RCommon.string.xlo_avatar, me.name)), onClick = onOpenProfile)
-            VerticalSpacer { small }
-            NovaText(text = me.name, style = PolkadotTheme.typography.title.large.copy(fontWeight = FontWeight.Bold))
-            NovaText(text = me.handle, style = PolkadotTheme.typography.body.large, color = PolkadotTheme.colors.fg.secondary)
+            if (me == null) {
+                NovaText(text = stringResource(RCommon.string.xlo_guest_title), style = PolkadotTheme.typography.title.large.copy(fontWeight = FontWeight.Bold))
+            } else {
+                PolkadotAvatar(model = me.avatar, modifier = Modifier.size(40.dp).described(stringResource(RCommon.string.xlo_avatar, me.name)), onClick = onOpenProfile)
+                VerticalSpacer { small }
+                NovaText(text = me.name, style = PolkadotTheme.typography.title.large.copy(fontWeight = FontWeight.Bold))
+                NovaText(text = me.handle, style = PolkadotTheme.typography.body.large, color = PolkadotTheme.colors.fg.secondary)
+            }
             VerticalSpacer { medium }
             FollowingCount(followingCount)
             VerticalSpacer { large }
-            DrawerItem(XloIcons.Person, stringResource(RCommon.string.xlo_profile), onOpenProfile)
+            if (me != null) DrawerItem(XloIcons.Person, stringResource(RCommon.string.xlo_profile), onOpenProfile)
             DrawerItem(XloIcons.Bookmark, stringResource(RCommon.string.xlo_bookmarks), onOpenBookmarks)
+            DrawerItem(XloIcons.Article, stringResource(RCommon.string.xlo_articles), onOpenArticles)
             DrawerItem(XloIcons.Show, stringResource(RCommon.string.xlo_content), onOpenContent)
             DrawerItem(XloIcons.Language, stringResource(RCommon.string.xlo_language), onOpenLanguage)
-            DrawerItem(XloIcons.Computer, stringResource(RCommon.string.xlo_pcs), onOpenPcs)
+            if (me != null) DrawerItem(XloIcons.Computer, stringResource(RCommon.string.xlo_pcs), onOpenPcs)
             DrawerItem(
                 icon = XloIcons.SignIn,
                 title = stringResource(RCommon.string.xlo_saylo_title),

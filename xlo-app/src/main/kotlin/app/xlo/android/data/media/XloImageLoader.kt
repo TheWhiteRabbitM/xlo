@@ -6,6 +6,7 @@ import android.net.Uri
 import android.util.Base64
 import androidx.core.graphics.drawable.toDrawable
 import app.xlo.android.domain.PostMediaRepository
+import app.xlo.android.domain.articles.ArticlePicture
 import coil.ImageLoader
 import coil.decode.DataSource
 import coil.decode.ImageDecoderDecoder
@@ -19,6 +20,7 @@ import coil.request.Options
 import io.paritytech.polkadotapp.common.domain.model.DataByteArray
 import io.paritytech.polkadotapp.feature_posts_api.domain.model.PostMedia
 import okio.Buffer
+import java.io.File
 
 private const val INLINE_PREFIX = "data:image/webp;base64,"
 
@@ -31,7 +33,8 @@ fun DataByteArray.toInlineImageUri(): String = INLINE_PREFIX + Base64.encodeToSt
 fun xloImageLoader(context: Context, postMediaRepository: PostMediaRepository): ImageLoader {
     return ImageLoader.Builder(context)
         .components {
-            add(PostMediaFetcher.Factory(postMediaRepository))
+            add(PostMediaFetcher.Factory(PostMedia.Companion::hashOf, postMediaRepository::fileOf))
+            add(PostMediaFetcher.Factory(ArticlePicture::hashOf, postMediaRepository::articlePictureOf))
             add(InlineImageFetcher.Factory())
             add(ImageDecoderDecoder.Factory())
             add(VideoFrameDecoder.Factory())
@@ -41,18 +44,21 @@ fun xloImageLoader(context: Context, postMediaRepository: PostMediaRepository): 
 
 private class PostMediaFetcher(
     private val hash: DataByteArray,
-    private val repository: PostMediaRepository,
+    private val fileOf: suspend (DataByteArray) -> Result<File>,
     private val context: Context,
 ) : Fetcher {
     override suspend fun fetch(): FetchResult {
-        val file = repository.fileOf(hash).getOrElse { throw it }
+        val file = fileOf(hash).getOrElse { throw it }
 
         return SourceResult(ImageSource(Buffer().write(file.readBytes()), context), mimeType = null, DataSource.DISK)
     }
 
-    class Factory(private val repository: PostMediaRepository) : Fetcher.Factory<Uri> {
+    class Factory(
+        private val hashOf: (String) -> DataByteArray?,
+        private val fileOf: suspend (DataByteArray) -> Result<File>,
+    ) : Fetcher.Factory<Uri> {
         override fun create(data: Uri, options: Options, imageLoader: ImageLoader): Fetcher? {
-            return PostMedia.hashOf(data.toString())?.let { PostMediaFetcher(it, repository, options.context) }
+            return hashOf(data.toString())?.let { PostMediaFetcher(it, fileOf, options.context) }
         }
     }
 }

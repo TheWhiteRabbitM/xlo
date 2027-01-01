@@ -4,6 +4,7 @@ import app.xlo.android.data.network.Usernames
 import app.xlo.android.data.network.changedAccounts
 import app.xlo.android.data.network.confirmedUsernames
 import app.xlo.android.data.network.operatorOf
+import app.xlo.android.data.network.withPeople
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -36,6 +37,13 @@ class ConfirmedUsernamesTest {
     @Test
     fun `the first time only what both nodes say is kept`() {
         assertEquals(names("ada" to "ada.01"), confirmedUsernames(emptyMap(), known, secondAnswer = names("ada" to "ada.01", "bruno" to "other.02")))
+    }
+
+    @Test
+    fun `people who are only on the People chain are added, but cannot take a name or change one`() {
+        val people = names("ada" to "other.05", "mallory" to "Bruno.02", "elena" to "elena.07")
+
+        assertEquals(known + names("elena" to "elena.07"), known.withPeople(people))
     }
 
     @Test

@@ -47,6 +47,9 @@ sealed class RejectionReason {
 
     data object StoreFull : RejectionReason()
     data object NoAllowance : RejectionReason()
+
+    /** A reason this version does not know: nodes may add new ones. */
+    data object Unknown : RejectionReason()
 }
 
 sealed class InvalidReason {
@@ -58,6 +61,10 @@ sealed class InvalidReason {
     }
 
     data object AlreadyExpired : InvalidReason()
+    data object NoTopics : InvalidReason()
+
+    /** A reason this version does not know: nodes may add new ones. */
+    data object Unknown : InvalidReason()
 }
 
 sealed class StatementStoreError {
@@ -101,7 +108,8 @@ private fun RejectionReason.determineOutcome(): SubmitStatementOutcome {
     return when (this) {
         is RejectionReason.AccountFull,
         is RejectionReason.ChannelPriorityTooLow,
-        is RejectionReason.DataTooLarge -> SubmitStatementOutcome.FATAL_FAILURE
+        is RejectionReason.DataTooLarge,
+        RejectionReason.Unknown -> SubmitStatementOutcome.FATAL_FAILURE
 
         RejectionReason.NoAllowance,
         RejectionReason.StoreFull -> SubmitStatementOutcome.RETRIABLE_FAILURE
@@ -169,6 +177,9 @@ private class SubmitResultResponse(
 
         @SerializedName("alreadyExpired")
         ALREADY_EXPIRED,
+
+        @SerializedName("noTopics")
+        NO_TOPICS,
     }
 
     fun toSubmitResultResult(): SubmitStatementResult = when (status) {
@@ -186,7 +197,7 @@ private class SubmitResultResponse(
         Reason.ACCOUNT_FULL -> RejectionReason.AccountFull(submittedExpiry!!, minExpiry!!)
         Reason.STORE_FULL -> RejectionReason.StoreFull
         Reason.NO_ALLOWANCE -> RejectionReason.NoAllowance
-        else -> error("Unexpected rejection reason: $reason")
+        else -> RejectionReason.Unknown
     }
 
     private fun toInvalidReason(): InvalidReason = when (reason) {
@@ -194,7 +205,8 @@ private class SubmitResultResponse(
         Reason.BAD_PROOF -> InvalidReason.BadProof
         Reason.ENCODING_TOO_LARGE -> InvalidReason.EncodingTooLarge(submittedSize!!, maxSize!!)
         Reason.ALREADY_EXPIRED -> InvalidReason.AlreadyExpired
-        else -> error("Unexpected invalid reason: $reason")
+        Reason.NO_TOPICS -> InvalidReason.NoTopics
+        else -> InvalidReason.Unknown
     }
 
     private fun toStoreError(): StatementStoreError = when {

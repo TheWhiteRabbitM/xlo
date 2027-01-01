@@ -1,8 +1,12 @@
 # Privacy
 
-*For XLo 0.1.0-beta.2. Last changed on 31 December 2026.*
+*For XLo 0.1.0-beta.3. Last changed on 1 January 2027.*
 
 XLo is for writing in public. It has no servers of ours, no ads and no statistics about you. This page says what becomes public, what doesn't, and what the computers of the network can notice.
+
+## Reading without an account
+
+You can read posts, profiles, photos and articles without SayLo and without a username. XLo then has no name or account to tell anybody. The computers of the network still see your internet address, as described below. Who you follow, your bookmarks and what you hide stay on the phone, and move to your account if you sign in.
 
 ## What is public
 
@@ -23,9 +27,9 @@ XLo never receives your keys or your recovery phrase. SayLo keeps them, signs yo
 
 ## Deleting
 
-If you delete a post, XLo publishes your feed again without it. It disappears for everybody who uses XLo, except from the bookmarks of people who saved it. We can't delete the copies that others made. Its photos can stay on the network for about two weeks, and neither you nor we can remove them earlier.
+If you delete a post, XLo publishes your feed again without it. It disappears for everybody who uses XLo, except from the bookmarks of people who saved it. We can't delete the copies that others made. Its photos can stay on the network for two to four weeks, and neither you nor we can remove them earlier.
 
-XLo keeps a copy of your own posts on your phone. When it publishes and the network no longer has them, it asks you whether to put them back, because you may have deleted some from another phone.
+XLo keeps a copy of your own posts on your phone. When it publishes and the network no longer has them, it asks you whether to put them back, because you may have deleted some from another phone. Until then they stay on your screens, marked as not online.
 
 The network has room for a limited number of your posts. When a new one pushes older ones out, XLo tells you before you publish.
 
@@ -37,11 +41,14 @@ XLo connects to public computers of the Polkadot network, run by independent ope
 
 - XLo asks for the posts of everybody, not only of the people you follow, and it searches usernames on your phone. This way the operators don't learn whose posts and profiles you open. There are two exceptions. Until XLo has the list of usernames, usually only the first time you open it, it asks only for your posts and those of the people you follow. And if a person has no username, or the list can't be loaded, opening their page asks for that person alone.
 - Before you publish, like or share, XLo asks for your own posts, so as not to lose any. The computer that answers can tell that your internet address goes with your account.
+- When one of your posts with photos is more than 10 days old, XLo asks how long the network will keep those photos, to warn you before they disappear. The computer that answers can guess that they are yours.
 - When your phone downloads a photo, the computer that has it can see which one. Photos from people you don't follow are downloaded only when you tap them. Photos from people you follow download by themselves, so those computers can guess whom you follow. To avoid it, turn on "Download photos only on tap" in the menu, under "What you see": then every photo from other people waits for your tap.
+- XLo looks for articles only when you open the "Articles" page. It downloads all the files that could be an article and chooses on your phone, so the list does not say which one you read. An article that you open from a link is asked for by itself, and its pictures wait for your tap.
+- An article linked in a post follows the rule of the photos. For the people you follow XLo downloads it, to show its title, its author and its first picture. For everybody else you see only the link until you open it.
 - The list of usernames comes from one operator, and XLo asks a second one to confirm what changed. Both see your internet address. On the first start, and until the second one answers, you see the names from the first alone.
 - If you turn on alerts, XLo connects every now and then while it is closed.
 
-A link in a post opens in your browser, and the site you visit sees you as any site does.
+A link in a post or in an article opens in your browser; for an article, XLo shows you the address first. The site you visit sees you as any site does.
 
 ## SayLo
 

@@ -7,7 +7,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.StateFlow
 
 interface PostDetailContract {
-    val me: StateFlow<AuthorUiModel>
+    val me: StateFlow<AuthorUiModel?>
 
     val state: StateFlow<LoadingState<PostDetailUiState>>
 }

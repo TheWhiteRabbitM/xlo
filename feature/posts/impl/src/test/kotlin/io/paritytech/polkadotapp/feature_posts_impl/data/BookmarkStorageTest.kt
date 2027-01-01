@@ -78,7 +78,6 @@ class BookmarkStorageTest {
         }
         owner.account.value = null
         assertTrue(follows().followed().first().isEmpty())
-        assertTrue(follows().follow(BOB).isFailure)
 
         owner.account.value = ALICE
         assertEquals(setOf(BOB), follows().followed().first())
@@ -89,6 +88,23 @@ class BookmarkStorageTest {
 
         owner.account.value = ALICE
         assertEquals(setOf(BOB), follows().followed().first())
+    }
+
+    @Test
+    fun `what was saved without an account moves to the one that signs in, once`() = runTest {
+        follows().follow(ALICE).getOrThrow()
+        owner.account.value = null
+        assertTrue(follows().followed().first().isEmpty())
+        follows().follow(BOB).getOrThrow()
+        assertEquals(setOf(BOB), follows().followed().first())
+
+        owner.account.value = ALICE
+        assertEquals(setOf(ALICE, BOB), follows().followed().first())
+
+        owner.account.value = null
+        assertTrue(follows().followed().first().isEmpty())
+        owner.account.value = BOB
+        assertTrue(follows().followed().first().isEmpty())
     }
 
     private fun follows() = RealFollowRepository(AccountStorageFactory(preferences, owner))

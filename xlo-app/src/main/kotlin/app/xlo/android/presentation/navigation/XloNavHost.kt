@@ -30,7 +30,17 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.xlo.android.domain.TextLink
 import app.xlo.android.domain.WritePostTarget
+import app.xlo.android.domain.articles.ArticleId
+import app.xlo.android.domain.articles.articleIdOfLink
 import app.xlo.android.presentation.alerts.AlertsViewModel
+import app.xlo.android.presentation.articles.ArticleCardsViewModel
+import app.xlo.android.presentation.articles.ArticleViewModel
+import app.xlo.android.presentation.articles.ArticlesViewModel
+import app.xlo.android.presentation.articles.compose.ArticleCallbacks
+import app.xlo.android.presentation.articles.compose.ArticleScreen
+import app.xlo.android.presentation.articles.compose.ArticlesScreen
+import app.xlo.android.presentation.articles.copyArticleLink
+import app.xlo.android.presentation.articles.sendArticle
 import app.xlo.android.presentation.bookmarks.BookmarksViewModel
 import app.xlo.android.presentation.bookmarks.compose.BookmarksScreen
 import app.xlo.android.presentation.common.PostUiModel
@@ -46,6 +56,9 @@ import app.xlo.android.presentation.content.compose.PostMenuSheet
 import app.xlo.android.presentation.deletePost.DeletePostViewModel
 import app.xlo.android.presentation.editProfile.EditProfileViewModel
 import app.xlo.android.presentation.editProfile.compose.EditProfileScreen
+import app.xlo.android.presentation.guest.compose.GuestBar
+import app.xlo.android.presentation.guest.compose.GuestNotificationsScreen
+import app.xlo.android.presentation.guest.compose.NameNeededDialog
 import app.xlo.android.presentation.home.ForYouViewModel
 import app.xlo.android.presentation.home.HomeViewModel
 import app.xlo.android.presentation.home.compose.HomeDrawer
@@ -59,13 +72,17 @@ import app.xlo.android.presentation.links.PeopleLinksViewModel
 import app.xlo.android.presentation.messages.compose.MessagesScreen
 import app.xlo.android.presentation.notifications.NotificationsViewModel
 import app.xlo.android.presentation.notifications.compose.NotificationsScreen
+import app.xlo.android.presentation.photoExpiry.PhotoExpiryViewModel
 import app.xlo.android.presentation.postDetail.PostDetailViewModel
 import app.xlo.android.presentation.postDetail.compose.PostDetailScreen
 import app.xlo.android.presentation.profile.ProfileViewModel
 import app.xlo.android.presentation.profile.compose.ProfileScreen
 import app.xlo.android.presentation.reactions.ReactionsViewModel
 import app.xlo.android.presentation.reactions.ShareSheet
+import app.xlo.android.presentation.savedPosts.compose.SavedPostsEffect
+import app.xlo.android.presentation.savedPosts.SavedPostsViewModel
 import app.xlo.android.presentation.saylo.SayLoContract
+import app.xlo.android.presentation.saylo.SayLoNotice
 import app.xlo.android.presentation.saylo.SayLoViewModel
 import app.xlo.android.presentation.saylo.compose.SayLoScreen
 import app.xlo.android.presentation.search.SearchViewModel
@@ -96,40 +113,80 @@ private const val EDIT_PROFILE_ROUTE = "editProfile"
 private const val LANGUAGE_ROUTE = "language"
 private const val CONTENT_ROUTE = "content"
 private const val PCS_ROUTE = "pcs"
+private const val ARTICLES_ROUTE = "articles"
 private const val REPLY_PREFIX = "reply:"
 private const val QUOTE_PREFIX = "quote:"
 private const val POST_PREFIX = "post:"
 private const val PROFILE_PREFIX = "profile:"
+private const val ARTICLE_PREFIX = "article:"
+private const val SHARED_TEXT_PREFIX = "sharedText:"
 
-private val ROUTES_WITHOUT_WRITING = setOf(SAYLO_ROUTE, LANGUAGE_ROUTE, CONTENT_ROUTE, PCS_ROUTE)
+private val WRITING_PREFIXES = listOf(REPLY_PREFIX, QUOTE_PREFIX, SHARED_TEXT_PREFIX)
+private val ROUTES_WITHOUT_WRITING = setOf(SAYLO_ROUTE, LANGUAGE_ROUTE, CONTENT_ROUTE, PCS_ROUTE, ARTICLES_ROUTE)
 
 private class OpenedMedia(val media: ImmutableList<PostMedia>, val index: Int)
 
 @Composable
-fun XloNavHost(isNotificationsAsked: Boolean, onNotificationsOpened: () -> Unit) {
+fun XloNavHost(
+    isNotificationsAsked: Boolean,
+    onNotificationsOpened: () -> Unit,
+    sharedText: String?,
+    onSharedTextOpened: () -> Unit,
+) {
     val sayLo = hiltViewModel<SayLoViewModel>()
     val state by sayLo.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_START) { sayLo.onAppStarted() }
 
     val account = state.account?.accountId
 
-    if (account == null) {
-        SayLoScreen(sayLo, onBack = null)
-    } else {
-        // Another account starts from its own first screen.
-        key(account) { SignedInNavHost(sayLo, account, isNotificationsAsked, onNotificationsOpened) }
+    // Whoever signs in goes back to what they were reading. Another account starts from its own first screen.
+    var readBySignIn by rememberSaveable { mutableStateOf(arrayListOf(XloTab.Home.name)) }
+
+    key(account) {
+        AccountNavHost(
+            sayLo = sayLo,
+            account = account,
+            isDisconnected = state.notice == SayLoNotice.Disconnected,
+            firstStack = readBySignIn,
+            onStackChanged = { stack -> readBySignIn = if (account == null) ArrayList(stack - SAYLO_ROUTE) else arrayListOf(XloTab.Home.name) },
+            isNotificationsAsked = isNotificationsAsked,
+            onNotificationsOpened = onNotificationsOpened,
+            sharedText = sharedText,
+            onSharedTextOpened = onSharedTextOpened,
+        )
     }
 }
 
+/** @param account null for whoever reads without an account, who can do everything but what others would see */
 @Composable
-private fun SignedInNavHost(sayLo: SayLoContract, account: AccountId, isNotificationsAsked: Boolean, onNotificationsOpened: () -> Unit) {
-    var stack by rememberSaveable { mutableStateOf(arrayListOf(XloTab.Home.name)) }
+private fun AccountNavHost(
+    sayLo: SayLoContract,
+    account: AccountId?,
+    isDisconnected: Boolean,
+    firstStack: ArrayList<String>,
+    onStackChanged: (List<String>) -> Unit,
+    isNotificationsAsked: Boolean,
+    onNotificationsOpened: () -> Unit,
+    sharedText: String?,
+    onSharedTextOpened: () -> Unit,
+) {
+    var stack by rememberSaveable { mutableStateOf(firstStack) }
     var openedMedia by remember { mutableStateOf<OpenedMedia?>(null) }
     val savedScreens = rememberSaveableStateHolder()
 
-    val open = { route: String -> if (stack.last() != route) stack = ArrayList(stack + route) }
-    val back = { if (stack.size > 1) stack = ArrayList(stack.dropLast(1)) }
-    val selectTab = { tab: XloTab -> stack = if (tab == XloTab.Home) arrayListOf(tab.name) else arrayListOf(XloTab.Home.name, tab.name) }
+    val go = { next: List<String> ->
+        // A text from another app waits only for the sign-in it asked for.
+        if (account == null && stack.last() == SAYLO_ROUTE) {
+            sayLo.onSignInLeft()
+            onSharedTextOpened()
+        }
+        stack = ArrayList(next)
+    }
+    val open = { route: String -> if (stack.last() != route) go(stack + route) }
+    val back = { if (stack.size > 1) go(stack.dropLast(1)) }
+    val selectTab = { tab: XloTab -> go(if (tab == XloTab.Home) listOf(tab.name) else listOf(XloTab.Home.name, tab.name)) }
+    var isNameNeeded by remember { mutableStateOf(false) }
+    val withName = { action: () -> Unit -> if (account == null) isNameNeeded = true else action() }
     var menuOf by remember { mutableStateOf<PostUiModel?>(null) }
     var sharing by remember { mutableStateOf<PostUiModel?>(null) }
     val bookmarks = hiltViewModel<BookmarksViewModel>()
@@ -137,23 +194,29 @@ private fun SignedInNavHost(sayLo: SayLoContract, account: AccountId, isNotifica
     val sendPost = hiltViewModel<SendPostViewModel>()
     val deletePost = hiltViewModel<DeletePostViewModel>()
     val people = hiltViewModel<PeopleLinksViewModel>()
+    val articleCards = hiltViewModel<ArticleCardsViewModel>()
+    val photoExpiry = hiltViewModel<PhotoExpiryViewModel>()
+    val savedPosts = hiltViewModel<SavedPostsViewModel>()
     var deleting by remember { mutableStateOf<PostUiModel?>(null) }
     var tagToSearch by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
-    val callbacks = remember(stack, bookmarks, reactions, sendPost, people, context) {
+    val callbacks = remember(stack, bookmarks, reactions, sendPost, people, articleCards, photoExpiry, savedPosts, context) {
         PostCallbacks(
             onOpen = { open(POST_PREFIX + it.toRoute()) },
             onAuthorClick = { open(PROFILE_PREFIX + it) },
-            onReply = { open(REPLY_PREFIX + it.ref.toRoute()) },
-            onShare = { sharing = it },
-            onLike = reactions::onLikeToggled,
+            onReply = { withName { open(REPLY_PREFIX + it.ref.toRoute()) } },
+            onShare = { withName { sharing = it } },
+            onLike = { withName { reactions.onLikeToggled(it) } },
             onBookmark = bookmarks::onBookmarkToggled,
             onSend = sendPost::onSendClicked,
             onMenu = { menuOf = it },
             onMediaClick = { media, index -> openedMedia = OpenedMedia(media, index) },
             onLinkClick = { link ->
                 when (link) {
-                    is TextLink.Web -> context.browseUrl(link.url)
+                    is TextLink.Web -> {
+                        val article = articleIdOfLink(link.url)
+                        if (article != null) open(ARTICLE_PREFIX + article.cid) else context.browseUrl(link.url)
+                    }
                     is TextLink.Person -> {
                         val person = people.accountOf(link)
                         when {
@@ -168,10 +231,17 @@ private fun SignedInNavHost(sayLo: SayLoContract, account: AccountId, isNotifica
                     }
                 }
             },
+            articles = articleCards,
+            photoExpiry = photoExpiry,
+            savedPosts = savedPosts,
         )
     }
 
     BackHandler(enabled = stack.size > 1, onBack = back)
+    LaunchedEffect(stack) { onStackChanged(stack) }
+    LaunchedEffect(isDisconnected) {
+        if (isDisconnected && account == null) open(SAYLO_ROUTE)
+    }
     LaunchedEffect(isNotificationsAsked) {
         if (isNotificationsAsked) {
             selectTab(XloTab.Notifications)
@@ -188,23 +258,54 @@ private fun SignedInNavHost(sayLo: SayLoContract, account: AccountId, isNotifica
     val notifications = hiltViewModel<NotificationsViewModel>()
     val alerts = hiltViewModel<AlertsViewModel>()
     val unseenNotifications by notifications.unseenCount.collectAsStateWithLifecycle()
+    val articleCallbacks = remember(stack, content, context) {
+        ArticleCallbacks(
+            onAuthorClick = { open(PROFILE_PREFIX + it) },
+            onArticleClick = { open(ARTICLE_PREFIX + it.cid) },
+            onWebLinkConfirm = { context.browseUrl(it) },
+            onHide = { id, author ->
+                content.onArticleHidden(id, author)
+                back()
+            },
+            onBlock = {
+                content.onAuthorBlocked(it)
+                back()
+            },
+            onShareInPost = { withName { open("$SHARED_TEXT_PREFIX\n\n${it.link}") } },
+            onShareInApp = context::sendArticle,
+            onCopyLink = context::copyArticleLink,
+        )
+    }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    LaunchedEffect(sharedText) {
+        if (sharedText != null) {
+            openedMedia = null
+            if (account == null) {
+                open(SAYLO_ROUTE)
+            } else {
+                open(SHARED_TEXT_PREFIX + sharedText)
+                onSharedTextOpened()
+            }
+            drawer.snapTo(DrawerValue.Closed)
+        }
+    }
 
     HomeDrawer(
         contract = home,
         drawer = drawer,
         gesturesEnabled = tab == XloTab.Home,
-        onOpenProfile = { open(PROFILE_PREFIX + account) },
+        onOpenProfile = { if (account != null) open(PROFILE_PREFIX + account) },
         onOpenBookmarks = { open(BOOKMARKS_ROUTE) },
+        onOpenArticles = { open(ARTICLES_ROUTE) },
         onOpenContent = { open(CONTENT_ROUTE) },
         onOpenLanguage = { open(LANGUAGE_ROUTE) },
         onOpenPcs = { open(PCS_ROUTE) },
         onOpenSayLo = { open(SAYLO_ROUTE) },
     ) {
         savedScreens.SaveableStateProvider(route) {
-            if (route == WRITE_ROUTE || route.startsWith(REPLY_PREFIX) || route.startsWith(QUOTE_PREFIX)) {
-                WritePostScreen(contract = writePostViewModel(route, account), onClose = back)
+            if (account != null && route.isWriting()) {
+                WritePostScreen(contract = writePostViewModel(route, account), articles = articleCards, onClose = back)
             } else if (route == EDIT_PROFILE_ROUTE) {
                 EditProfileScreen(hiltViewModel<EditProfileViewModel>(key = "$route:$account"), onClose = back)
             } else {
@@ -219,12 +320,16 @@ private fun SignedInNavHost(sayLo: SayLoContract, account: AccountId, isNotifica
                                 }
                                 SearchScreen(search, callbacks)
                             }
-                            XloTab.Notifications -> NotificationsScreen(notifications, alerts, callbacks)
+                            XloTab.Notifications -> if (account == null) {
+                                GuestNotificationsScreen(onSignIn = { open(SAYLO_ROUTE) })
+                            } else {
+                                NotificationsScreen(notifications, alerts, callbacks)
+                            }
                             XloTab.Messages -> MessagesScreen(sayLo::onOpenSayLoClicked)
                             null -> when {
                                 route == BOOKMARKS_ROUTE -> BookmarksScreen(bookmarks, callbacks, onBack = back)
 
-                                route == SAYLO_ROUTE -> SayLoScreen(sayLo, onBack = back)
+                                route == SAYLO_ROUTE -> SayLoScreen(sayLo, onBack = back, hasSharedText = account == null && sharedText != null)
 
                                 route == LANGUAGE_ROUTE -> LanguageScreen(onBack = back)
 
@@ -232,21 +337,27 @@ private fun SignedInNavHost(sayLo: SayLoContract, account: AccountId, isNotifica
 
                                 route == CONTENT_ROUTE -> ContentScreen(content, alerts, onBack = back)
 
+                                route == ARTICLES_ROUTE ->
+                                    ArticlesScreen(hiltViewModel<ArticlesViewModel>(), onOpen = { open(ARTICLE_PREFIX + it.cid) }, onBack = back)
+
+                                route.startsWith(ARTICLE_PREFIX) -> ArticleScreen(articleViewModel(route), articleCallbacks, onBack = back)
+
                                 route.startsWith(POST_PREFIX) ->
                                     postDetailViewModel(route).let { PostDetailScreen(it, callbacks, onBack = back) }
 
                                 else -> profileViewModel(route).let { ProfileScreen(it, callbacks, onEdit = { open(EDIT_PROFILE_ROUTE) }, onBack = back) }
                             }
                         }
-                        if (!route.startsWith(POST_PREFIX) && route !in ROUTES_WITHOUT_WRITING) {
+                        if (!route.startsWith(POST_PREFIX) && !route.startsWith(ARTICLE_PREFIX) && route !in ROUTES_WITHOUT_WRITING) {
                             WriteButton(
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
                                     .padding(PolkadotTheme.spacings.mediumIncreased),
-                                onClick = { open(WRITE_ROUTE) },
+                                onClick = { withName { open(WRITE_ROUTE) } },
                             )
                         }
                     }
+                    if (account == null && tab == XloTab.Home) GuestBar(onSignIn = { open(SAYLO_ROUTE) })
                     XloBottomBar(selected = tab, unseenNotifications = unseenNotifications, onSelect = {
                         if (it == XloTab.Home && tab == XloTab.Home) forYou.onRefresh()
                         selectTab(it)
@@ -263,7 +374,17 @@ private fun SignedInNavHost(sayLo: SayLoContract, account: AccountId, isNotifica
     ReactionEffects(reactions)
     SendPostEffect(sendPost)
     DeletePostEffect(deletePost)
-    PcRequestsEffect(hiltViewModel<PcRequestsViewModel>())
+    SavedPostsEffect(savedPosts)
+    if (account != null) PcRequestsEffect(hiltViewModel<PcRequestsViewModel>())
+    if (isNameNeeded) {
+        NameNeededDialog(
+            onSignIn = {
+                isNameNeeded = false
+                open(SAYLO_ROUTE)
+            },
+            onDismiss = { isNameNeeded = false },
+        )
+    }
     sharing?.let { post ->
         ShareSheet(
             post = post,
@@ -361,6 +482,7 @@ private fun writePostViewModel(route: String, account: AccountId): WritePostView
             WritePostTarget(
                 replyTo = route.takeIf { it.startsWith(REPLY_PREFIX) }?.removePrefix(REPLY_PREFIX)?.toPostRef(),
                 quote = route.takeIf { it.startsWith(QUOTE_PREFIX) }?.removePrefix(QUOTE_PREFIX)?.toPostRef(),
+                sharedText = route.takeIf { it.startsWith(SHARED_TEXT_PREFIX) }?.removePrefix(SHARED_TEXT_PREFIX),
             )
         )
     }
@@ -374,11 +496,20 @@ private fun postDetailViewModel(route: String): PostDetailViewModel {
 }
 
 @Composable
+private fun articleViewModel(route: String): ArticleViewModel {
+    return hiltViewModel<ArticleViewModel, ArticleViewModel.Factory>(key = route) { factory ->
+        factory.create(ArticleId(route.removePrefix(ARTICLE_PREFIX)))
+    }
+}
+
+@Composable
 private fun profileViewModel(route: String): ProfileViewModel {
     return hiltViewModel<ProfileViewModel, ProfileViewModel.Factory>(key = route) { factory ->
         factory.create(route.removePrefix(PROFILE_PREFIX).hexToDataByteArray())
     }
 }
+
+private fun String.isWriting() = this == WRITE_ROUTE || WRITING_PREFIXES.any(::startsWith)
 
 private fun PostRef.toRoute() = "$author:${id.value}"
 

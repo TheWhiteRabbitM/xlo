@@ -1,5 +1,6 @@
 package app.xlo.android.presentation.content
 
+import app.xlo.android.domain.articles.ArticleId
 import app.xlo.android.presentation.common.AuthorUiModel
 import app.xlo.android.presentation.common.SaveFailures
 import io.paritytech.polkadotapp.common.domain.model.AccountId
@@ -21,6 +22,8 @@ interface ContentContract {
     fun onPhotosOnlyOnTapToggled(isOn: Boolean)
 
     fun onPostHidden(post: PostRef)
+
+    fun onArticleHidden(id: ArticleId, author: AccountId)
 
     fun onAuthorBlocked(account: AccountId)
 

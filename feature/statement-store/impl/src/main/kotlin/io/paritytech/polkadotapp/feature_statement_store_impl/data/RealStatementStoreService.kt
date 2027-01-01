@@ -93,7 +93,10 @@ class RealStatementStoreService @Inject constructor(
         return Result.failure(error)
     }
 
+    // The network drops a statement without a topic, and nobody could find it anyway.
     private fun Statement.toRequest(): SubmitStatementRequest {
+        check(with(body) { listOfNotNull(topic1, topic2, topic3, topic4) }.isNotEmpty()) { "A statement needs a topic" }
+
         val remote = toRemote()
         val encoded = BinaryScale.encodeToByteArray(remote).toHexString(withPrefix = true)
         return SubmitStatementRequest(encoded)
